@@ -12,3 +12,5 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 - Incorpora los estilos base de alto contraste, el selector binario de ciudad y las barras comparativas.
 - Incorpora la guía de acompañamiento 3-3-3, las etiquetas observables y el clausulado base del acta.
 - Agrega el catálogo semilla para Modo Demo y los mensajes orientativos de contacto por WhatsApp.
+- Define el esquema PostgreSQL inicial con políticas RLS, funciones RPC seguras y Escudo HMAC.
+- Implementa la capa híbrida de datos con respaldo en Modo Demo y cola de sincronización local.
