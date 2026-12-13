@@ -10,3 +10,5 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 - Implementa el motor de compatibilidad ética en cinco dimensiones con pruebas unitarias.
 - Agrega la bóveda local en IndexedDB, el almacenamiento seguro y el compresor ligero de fotografías.
 - Incorpora los estilos base de alto contraste, el selector binario de ciudad y las barras comparativas.
+- Incorpora la guía de acompañamiento 3-3-3, las etiquetas observables y el clausulado base del acta.
+- Agrega el catálogo semilla para Modo Demo y los mensajes orientativos de contacto por WhatsApp.
