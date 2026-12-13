@@ -14,3 +14,5 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 - Agrega el catálogo semilla para Modo Demo y los mensajes orientativos de contacto por WhatsApp.
 - Define el esquema PostgreSQL inicial con políticas RLS, funciones RPC seguras y Escudo HMAC.
 - Implementa la capa híbrida de datos con respaldo en Modo Demo y cola de sincronización local.
+- Construye el asistente interactivo del test, el catálogo filtrable por ciudad y la ficha de postulación.
+- Habilita la navegación principal adaptable a móviles con soporte base de aplicación instalable.
