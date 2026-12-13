@@ -4,6 +4,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 
 ## [Sin publicar]
 
+## [0.1.0] - 2026-12-13
+
 ### ADD
 - Agrega los tipos centrales del dominio, generadores de identificadores y validación de teléfonos colombianos.
 - Incorpora el cuestionario psicométrico de siete situaciones cotidianas con su validador automático.
