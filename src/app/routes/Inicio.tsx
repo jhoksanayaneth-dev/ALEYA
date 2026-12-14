@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { ArrowRight, Camera, ClipboardList, Compass, FileText, HandHeart, ShieldCheck, Sparkles } from "lucide-react";
 import { BRAND, CITY_INFO, otherCity } from "@/config/brand";
 import { useApp } from "@/app/AppContext";
+import AvisoPerfilGuardado from "@/components/AvisoPerfilGuardado";
 import CitySelector from "@/components/CitySelector";
 
 export default function Inicio() {
@@ -33,6 +34,7 @@ export default function Inicio() {
               <Camera className="h-5 w-5 text-marca-600" /> Soy fundación: publicar en 45 s
             </Link>
           </div>
+          <AvisoPerfilGuardado />
         </div>
       </section>
 

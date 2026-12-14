@@ -1,21 +1,22 @@
--- MigraciÃ³n 0001: esquema inicial con RLS estricto, funciones RPC SECURITY DEFINER,
--- Escudo anti-maltrato con HMAC-SHA256 en esquema privado y control de tasa por operaciÃ³n.
--- Restringe la cobertura exclusivamente a Riohacha y Armenia.
---  CÃ³mo aplicarla: Supabase > SQL Editor > pegar TODO este archivo > Run.
+-- =============================================================================
+--  ALEYA · MIGRACIÓN 0001 · ESQUEMA BLINDADO (RLS + RPC + HMAC + RATE LIMIT)
+-- =============================================================================
+--  Cómo aplicarla: Supabase > SQL Editor > pegar TODO este archivo > Run.
 --  Es idempotente en lo posible (IF NOT EXISTS / ON CONFLICT / DROP POLICY IF
---  EXISTS), pero estÃ¡ pensada para un proyecto NUEVO.
+--  EXISTS), pero está pensada para un proyecto NUEVO.
 --
 --  Principios:
 --   1. Solo Riohacha y Armenia: CHECK (ciudad IN ('Riohacha','Armenia')).
---   2. NingÃºn dato personal es legible por `anon`. El catÃ¡logo pÃºblico sale de
---      una RPC que devuelve SOLO columnas pÃºblicas.
+--   2. Ningún dato personal es legible por `anon`. El catálogo público sale de
+--      una RPC que devuelve SOLO columnas públicas.
 --   3. Las escrituras sensibles (solicitudes, escudo, estados, actas) pasan
---      por RPC SECURITY DEFINER con validaciÃ³n y lÃ­mites de tasa.
+--      por RPC SECURITY DEFINER con validación y límites de tasa.
 --   4. El Escudo anti-maltrato vive en el esquema `private` (no expuesto por
 --      la API). Los identificadores se guardan como HMAC-SHA256 con un secreto
 --      aleatorio de 32 bytes que nunca sale de la base de datos.
 --   5. Todas las funciones SECURITY DEFINER fijan `search_path = ''` y usan
 --      nombres calificados (defensa contra secuestro de search_path).
+-- =============================================================================
 
 create extension if not exists pgcrypto with schema extensions;
 
@@ -23,7 +24,7 @@ create extension if not exists pgcrypto with schema extensions;
 -- 0. ESQUEMA PRIVADO Y SECRETOS
 -- -----------------------------------------------------------------------------
 create schema if not exists private;
--- Las polÃ­ticas RLS llaman funciones de `private`, por eso los roles necesitan
+-- Las políticas RLS llaman funciones de `private`, por eso los roles necesitan
 -- USAGE del esquema; las TABLAS de `private` quedan sin privilegios (abajo).
 grant usage on schema private to anon, authenticated;
 
@@ -257,7 +258,7 @@ begin
 end;
 $$;
 
--- Lanza RATE_LIMIT si `p_key` superÃ³ `p_max` eventos en `p_window`; si no, registra el evento.
+-- Lanza RATE_LIMIT si `p_key` superó `p_max` eventos en `p_window`; si no, registra el evento.
 create or replace function private.check_rate_limit(p_bucket text, p_key text, p_max int, p_window interval)
 returns void language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -268,13 +269,13 @@ begin
   select count(*) into v_count from private.rate_limit_events e
    where e.bucket = p_bucket and e.key_hash = p_key and e.created_at > now() - p_window;
   if v_count >= p_max then
-    raise exception 'RATE_LIMIT' using errcode = 'P0001', hint = 'Demasiadas solicitudes; intenta mÃ¡s tarde.';
+    raise exception 'RATE_LIMIT' using errcode = 'P0001', hint = 'Demasiadas solicitudes; intenta más tarde.';
   end if;
   insert into private.rate_limit_events (bucket, key_hash) values (p_bucket, p_key);
 end;
 $$;
 
--- RetenciÃ³n mÃ­nima (Ley 1581: los datos se conservan solo lo necesario).
+-- Retención mínima (Ley 1581: los datos se conservan solo lo necesario).
 create or replace function private.purge_expired_data()
 returns void language plpgsql volatile security definer set search_path = '' as $$
 begin
@@ -286,7 +287,7 @@ begin
 end;
 $$;
 
--- Fuerza la ciudad de la mascota = ciudad de su organizaciÃ³n (sin errores de digitaciÃ³n).
+-- Fuerza la ciudad de la mascota = ciudad de su organización (sin errores de digitación).
 create or replace function private.pets_before_write()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -311,9 +312,9 @@ alter table public.applications       enable row level security;
 alter table public.adoption_contracts enable row level security;
 alter table public.followups          enable row level security;
 
--- `anon` no lee NI escribe ninguna tabla directamente: todo lo pÃºblico sale por RPC.
+-- `anon` no lee NI escribe ninguna tabla directamente: todo lo público sale por RPC.
 revoke all on public.organizations, public.members, public.pets, public.applications, public.adoption_contracts, public.followups from anon;
--- Las escrituras de estas tablas solo ocurren vÃ­a RPC (SECURITY DEFINER).
+-- Las escrituras de estas tablas solo ocurren vía RPC (SECURITY DEFINER).
 revoke insert, update, delete on public.applications, public.adoption_contracts, public.followups, public.members from authenticated;
 
 drop policy if exists org_select on public.organizations;
@@ -359,10 +360,10 @@ create policy followups_select on public.followups for select to authenticated
   ));
 
 -- -----------------------------------------------------------------------------
--- 4. RPC PÃšBLICAS
+-- 4. RPC PÚBLICAS
 -- -----------------------------------------------------------------------------
 
--- 4.1 CatÃ¡logo pÃºblico: SOLO columnas pÃºblicas, solo organizaciones verificadas.
+-- 4.1 Catálogo público: SOLO columnas públicas, solo organizaciones verificadas.
 create or replace function public.get_catalog()
 returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(row_to_json(c) order by c.created_at desc), '[]'::jsonb)
@@ -381,7 +382,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   ) c;
 $$;
 
--- 4.2 Solicitud de adopciÃ³n / hogar de paso / apadrinamiento (anÃ³nima, blindada).
+-- 4.2 Solicitud de adopción / hogar de paso / apadrinamiento (anónima, blindada).
 create or replace function public.submit_application(p_payload jsonb)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -427,7 +428,7 @@ begin
     end if;
   end loop;
 
-  -- LÃ­mites de tasa (anti-spam sin captcha comercial).
+  -- Límites de tasa (anti-spam sin captcha comercial).
   v_tel_h := private.hmac_identifier('TEL', v_tel);
   v_ip_h  := private.request_ip_hmac();
   perform private.check_rate_limit('APP_GLOBAL', 'all', 600, interval '24 hours');
@@ -435,7 +436,7 @@ begin
   perform private.check_rate_limit('APP_IP', v_ip_h, 10, interval '1 hour');
   perform private.check_rate_limit('APP_PET', v_pet::text, 40, interval '24 hours');
 
-  -- Escudo comunitario: verificaciÃ³n silenciosa (el solicitante nunca lo ve).
+  -- Escudo comunitario: verificación silenciosa (el solicitante nunca lo ve).
   select true, h.severity into v_flag, v_sev
   from private.security_hash_alerts h
   where h.identifier_hmac = v_tel_h and h.expires_at > now()
@@ -504,7 +505,7 @@ begin
 end;
 $$;
 
--- 4.4 Escudo: registrar un caso comprobado (solo actores verificados, 10 por dÃ­a).
+-- 4.4 Escudo: registrar un caso comprobado (solo actores verificados, 10 por día).
 create or replace function public.report_security_alert(
   p_identifier text, p_type text, p_severity text, p_application_id uuid default null, p_ciudad text default null)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
@@ -539,7 +540,7 @@ begin
 end;
 $$;
 
--- 4.5 Cambiar estado de una solicitud (solo la organizaciÃ³n dueÃ±a o curadurÃ­a).
+-- 4.5 Cambiar estado de una solicitud (solo la organización dueña o curaduría).
 create or replace function public.set_application_status(p_application_id uuid, p_status text, p_note text default null)
 returns void language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -596,7 +597,7 @@ begin
 end;
 $$;
 
--- 4.8 QuiÃ©n soy (para la interfaz).
+-- 4.8 Quién soy (para la interfaz).
 create or replace function public.my_membership()
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -606,7 +607,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   where m.user_id = auth.uid();
 $$;
 
--- 4.9 Latido anti-pausa (GitHub Action cada â‰¤5 dÃ­as) + limpieza de retenciÃ³n.
+-- 4.9 Latido anti-pausa (GitHub Action cada ≤5 días) + limpieza de retención.
 create or replace function public.heartbeat()
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -624,14 +625,14 @@ end;
 $$;
 
 -- -----------------------------------------------------------------------------
--- 5. PERMISOS DE EJECUCIÃ“N (mÃ­nimo privilegio)
+-- 5. PERMISOS DE EJECUCIÓN (mínimo privilegio)
 -- -----------------------------------------------------------------------------
 revoke execute on all functions in schema private from public, anon, authenticated;
 revoke execute on all functions in schema public from public, anon, authenticated;
 alter default privileges in schema public revoke execute on functions from public;
 alter default privileges in schema private revoke execute on functions from public;
 
--- Funciones auxiliares que las polÃ­ticas RLS necesitan evaluar.
+-- Funciones auxiliares que las políticas RLS necesitan evaluar.
 grant execute on function private.app_role(), private.is_curator(), private.user_org(), private.can_manage_org(uuid) to authenticated;
 
 grant execute on function public.get_catalog() to anon, authenticated;
@@ -645,15 +646,15 @@ grant execute on function public.record_followup(uuid, text, text) to authentica
 grant execute on function public.my_membership() to authenticated;
 
 -- -----------------------------------------------------------------------------
--- 6. ALMACENAMIENTO DE FOTOS (bucket pÃºblico de solo lectura por URL)
+-- 6. ALMACENAMIENTO DE FOTOS (bucket público de solo lectura por URL)
 -- -----------------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('pet-photos', 'pet-photos', true, 65536, array['image/webp', 'image/jpeg'])
 on conflict (id) do update
   set public = true, file_size_limit = 65536, allowed_mime_types = array['image/webp', 'image/jpeg'];
 
--- NO se crea polÃ­tica SELECT: el bucket pÃºblico sirve archivos por URL, pero
--- nadie puede LISTAR el bucket por la API (el cÃ³digo anterior lo permitÃ­a).
+-- NO se crea política SELECT: el bucket público sirve archivos por URL, pero
+-- nadie puede LISTAR el bucket por la API (el código anterior lo permitía).
 drop policy if exists pet_photos_insert on storage.objects;
 create policy pet_photos_insert on storage.objects for insert to authenticated
   with check (
@@ -666,4 +667,4 @@ drop policy if exists pet_photos_delete on storage.objects;
 create policy pet_photos_delete on storage.objects for delete to authenticated
   using (bucket_id = 'pet-photos' and (owner = auth.uid() or private.is_curator()));
 
--- Fin de la migraciÃ³n 0001.
+-- Fin de la migración 0001.

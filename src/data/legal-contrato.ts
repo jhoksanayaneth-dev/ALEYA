@@ -1,5 +1,11 @@
 /**
- * Marco normativo colombiano y generador de cláusulas para el acta bilateral de adopción.
+ * TEXTO DEL ACTA DE ADOPCIÓN Y TENENCIA RESPONSABLE (plantilla).
+ *
+ * ⚖️ IMPORTANTE: plantilla redactada para el piloto. ANTES del lanzamiento
+ * (20-dic-2026) debe revisarla un abogado o el consultorio jurídico de una
+ * universidad (servicio gratuito). Ver tarea en el cronograma.
+ *
+ * Zona segura: puedes ajustar redacción. No borres los marcadores ${...}.
  */
 import { BRAND, CITY_INFO, type City } from "@/config/brand";
 
@@ -81,7 +87,7 @@ export function buildClauses(f: ContractFields): Clause[] {
   return clauses;
 }
 
-/** Radicado legible y sin datos personales: ACTA-RIO-20261212-7F3A */
+/** Radicado legible y sin datos personales: ACTA-RIO-20261019-7F3A */
 export function newContractNumber(city: City): string {
   const d = new Date();
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;

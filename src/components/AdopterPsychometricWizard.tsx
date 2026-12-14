@@ -1,43 +1,31 @@
 /**
- * Asistente interactivo del cuestionario psicométrico de 7 situaciones cotidianas.
- * Renderiza el contexto específico de Riohacha o Armenia y calcula el perfil en cinco dimensiones.
+ * TEST SITUACIONAL ANTI-DESEABILIDAD SOCIAL (7 dilemas)
+ * Lee src/data/psychometric-test.json. La Psicóloga edita las preguntas allí,
+ * no aquí.
+ *
+ * Minimización de datos (Ley 1581): el test NO pide teléfono. El WhatsApp
+ * solo se pide cuando la persona decide postularse a un animal concreto.
  */
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, CircleCheck, RotateCcw } from "lucide-react";
 import { CITY_INFO, type City } from "@/config/brand";
 import CitySelector from "@/components/CitySelector";
 import DimensionBars from "@/components/DimensionBars";
-import { buildAdopterProfile, PATH_COPY, QUESTIONS, renderScenario, shuffledOptions } from "@/lib/psychometrics";
-import { readJSON, removeKey, STORAGE_KEYS, writeJSON } from "@/lib/safe-storage";
-import type { AdopterProfile, HousingType } from "@/lib/types";
-
-interface Draft {
-  step: number;
-  answers: Record<string, string>;
-  fullName: string;
-  city: City | null;
-  housingType: HousingType | null;
-  hasSafetyNets: boolean;
-  seed: number;
-}
-
-function newDraft(city: City | null): Draft {
-  return {
-    step: 0,
-    answers: {},
-    fullName: "",
-    city,
-    housingType: null,
-    hasSafetyNets: false,
-    seed: Math.floor(Math.random() * 2 ** 31),
-  };
-}
-
-const HOUSING_OPTIONS: Array<{ id: HousingType; label: string; hint: string }> = [
-  { id: "APARTAMENTO", label: "🏢 Apartamento", hint: "Sin patio propio" },
-  { id: "CASA", label: "🏠 Casa", hint: "Sin patio cerrado" },
-  { id: "CASA_CON_PATIO", label: "🌳 Casa con patio", hint: "Patio o solar cerrado" },
-];
+import {
+  construirPerfilDesdeBorrador,
+  contextoTestListo,
+  guardarBorradorTest,
+  leerBorradorTest,
+  limpiarBorradorTest,
+  MAX_LARGO_NOMBRE_ADOPTANTE,
+  nuevoBorradorTest,
+  OPCIONES_VIVIENDA,
+  opcionesBarajadasParaPregunta,
+  TEXTOS_ANTES_DE_EMPEZAR,
+  type WizardDraft,
+} from "@/lib/borrador-test";
+import { PATH_COPY, QUESTIONS, renderScenario } from "@/lib/psychometrics";
+import type { AdopterProfile } from "@/lib/types";
 
 interface Props {
   initialCity: City | null;
@@ -45,33 +33,23 @@ interface Props {
 }
 
 export default function AdopterPsychometricWizard({ initialCity, onCompleted }: Props) {
-  const [draft, setDraft] = useState<Draft>(() => {
-    const saved = readJSON<Draft | null>(STORAGE_KEYS.wizardDraft, null);
-    return saved && typeof saved.step === "number" && saved.answers ? saved : newDraft(initialCity);
-  });
+  const [draft, setDraft] = useState<WizardDraft>(() => leerBorradorTest(initialCity));
 
   useEffect(() => {
-    writeJSON(STORAGE_KEYS.wizardDraft, draft);
+    guardarBorradorTest(draft);
   }, [draft]);
 
   const total = QUESTIONS.length;
   const step = Math.min(Math.max(draft.step, 0), total + 1);
   const progress = Math.round((Math.min(step, total) / total) * 100);
-  const contextReady = draft.city !== null && draft.housingType !== null;
+  const contextReady = contextoTestListo(draft);
 
   const profile = useMemo(() => {
-    if (step <= total || !draft.city || !draft.housingType) return null;
-    return buildAdopterProfile({
-      fullName: draft.fullName || "Adoptante",
-      whatsapp: "",
-      city: draft.city,
-      housingType: draft.housingType,
-      hasSafetyNets: draft.hasSafetyNets,
-      answers: draft.answers,
-    });
+    if (step <= total) return null;
+    return construirPerfilDesdeBorrador(draft);
   }, [step, total, draft]);
 
-  const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const update = (patch: Partial<WizardDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   const choose = (questionId: string, optionId: string) => {
     setDraft((d) => ({ ...d, answers: { ...d.answers, [questionId]: optionId } }));
@@ -79,15 +57,15 @@ export default function AdopterPsychometricWizard({ initialCity, onCompleted }: 
   };
 
   const restart = () => {
-    removeKey(STORAGE_KEYS.wizardDraft);
-    setDraft(newDraft(draft.city));
+    limpiarBorradorTest();
+    setDraft(nuevoBorradorTest(draft.city));
   };
 
   return (
     <div className="tarjeta mx-auto max-w-2xl p-5 sm:p-7">
       <div className="mb-5">
         <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-          <span>{step === 0 ? "Antes de empezar" : step <= total ? `Situación ${step} de ${total}` : "Tu resultado"}</span>
+          <span>{step === 0 ? TEXTOS_ANTES_DE_EMPEZAR.etapa : step <= total ? `Situación ${step} de ${total}` : "Tu resultado"}</span>
           <span>{progress}%</span>
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden>
@@ -98,20 +76,29 @@ export default function AdopterPsychometricWizard({ initialCity, onCompleted }: 
       {step === 0 && (
         <div className="space-y-5 animar-entrada">
           <div>
-            <h1 className="text-2xl font-extrabold">Descubre qué compañero encaja con tu vida</h1>
+            <h1 className="text-2xl font-extrabold">{TEXTOS_ANTES_DE_EMPEZAR.titulo}</h1>
             <p className="mt-1 text-sm text-slate-600">
-              No hay respuestas buenas ni malas: responde lo que <strong>de verdad</strong> pasa en tu día a día. Así protegemos al animal y a ti.
+              {TEXTOS_ANTES_DE_EMPEZAR.introAntes}
+              <strong>{TEXTOS_ANTES_DE_EMPEZAR.introEnfasis}</strong>
+              {TEXTOS_ANTES_DE_EMPEZAR.introDespues}
             </p>
           </div>
           <label className="block">
-            <span className="etiqueta">¿Cómo te llamamos? (opcional)</span>
-            <input className="campo" value={draft.fullName} maxLength={60} onChange={(e) => update({ fullName: e.target.value })} placeholder="Tu nombre o apodo" autoComplete="given-name" />
+            <span className="etiqueta">{TEXTOS_ANTES_DE_EMPEZAR.nombreEtiqueta} (opcional)</span>
+            <input
+              className="campo"
+              value={draft.fullName}
+              maxLength={MAX_LARGO_NOMBRE_ADOPTANTE}
+              onChange={(e) => update({ fullName: e.target.value })}
+              placeholder={TEXTOS_ANTES_DE_EMPEZAR.nombrePlaceholder}
+              autoComplete="given-name"
+            />
           </label>
-          <CitySelector value={draft.city} onChange={(c) => update({ city: c })} label="¿Dónde vives?" compact />
+          <CitySelector value={draft.city} onChange={(c) => update({ city: c })} label={TEXTOS_ANTES_DE_EMPEZAR.ciudadEtiqueta} compact />
           <fieldset>
-            <legend className="etiqueta mb-2">¿Cómo es tu vivienda?</legend>
+            <legend className="etiqueta mb-2">{TEXTOS_ANTES_DE_EMPEZAR.viviendaEtiqueta}</legend>
             <div className="grid grid-cols-3 gap-2">
-              {HOUSING_OPTIONS.map((h) => (
+              {OPCIONES_VIVIENDA.map((h) => (
                 <button
                   key={h.id}
                   type="button"
@@ -130,11 +117,11 @@ export default function AdopterPsychometricWizard({ initialCity, onCompleted }: 
             aria-pressed={draft.hasSafetyNets}
             className={`flex w-full items-center justify-between rounded-2xl border-2 px-4 py-3 text-left text-sm font-semibold ${draft.hasSafetyNets ? "border-marca-600 bg-marca-50" : "border-slate-200 bg-white"}`}
           >
-            <span>¿Tienes (o instalarías) mallas en ventanas y balcones? Importante para gatos.</span>
-            <span className="ml-3 shrink-0 font-extrabold">{draft.hasSafetyNets ? "SÍ" : "AÚN NO"}</span>
+            <span>{TEXTOS_ANTES_DE_EMPEZAR.mallasPregunta}</span>
+            <span className="ml-3 shrink-0 font-extrabold">{draft.hasSafetyNets ? TEXTOS_ANTES_DE_EMPEZAR.mallasSi : TEXTOS_ANTES_DE_EMPEZAR.mallasNo}</span>
           </button>
           <button type="button" disabled={!contextReady} onClick={() => update({ step: 1 })} className="boton-primario w-full">
-            Empezar las 7 situaciones <ArrowRight className="h-4 w-4" />
+            {TEXTOS_ANTES_DE_EMPEZAR.empezar} <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -149,7 +136,7 @@ export default function AdopterPsychometricWizard({ initialCity, onCompleted }: 
               <p className="mt-2 rounded-2xl bg-arena-100 p-4 text-base leading-relaxed text-slate-800">{renderScenario(q, draft.city)}</p>
             </div>
             <div className="space-y-2.5">
-              {shuffledOptions(q, draft.seed).map((o) => {
+              {opcionesBarajadasParaPregunta(q, draft.seed).map((o) => {
                 const isSel = selected === o.id;
                 return (
                   <button
@@ -211,7 +198,7 @@ export default function AdopterPsychometricWizard({ initialCity, onCompleted }: 
           <button
             type="button"
             onClick={() => {
-              removeKey(STORAGE_KEYS.wizardDraft);
+              limpiarBorradorTest();
               onCompleted(profile);
             }}
             className="boton-primario w-full"

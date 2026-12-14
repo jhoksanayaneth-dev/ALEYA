@@ -67,9 +67,14 @@ export function initPwa(): void {
 
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
 
+  // PERF-02: en la PRIMERA visita, clients.claim() del SW nuevo dispara
+  // "controllerchange" sin que haya una versión anterior: recargar ahí borraba
+  // lo que la persona estaba escribiendo. Solo se recarga si ya había un SW
+  // controlando la página (es decir, una actualización aceptada con "Actualizar").
+  const hadController = Boolean(navigator.serviceWorker.controller);
   let reloading = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (reloading) return;
+    if (!hadController || reloading) return;
     reloading = true;
     window.location.reload();
   });

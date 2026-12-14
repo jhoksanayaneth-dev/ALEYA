@@ -58,7 +58,7 @@ export function housingLabel(h: AdopterProfile["housing"]["housingType"]): strin
  * Respuesta de la fundación al solicitante, según el semáforo.
  * `triage` es el triaje RECALCULADO en el panel (nunca `app.status`, que viene del
  * navegador del solicitante). Un perfil Rojo recibe siempre la invitación a apadrinar,
- * aunque la solicitud ya haya cambiado a estado gestionado.
+ * aunque la solicitud ya esté gestionada (QA-03).
  */
 export function foundationResponseLines(app: ApplicationRecord, triage: TriageStatus, score: number, topAlert: string | null): string[] {
   if (triage !== "FILTRO_ROJO" && (triage === "FILTRO_VERDE" || app.status === "APROBADO" || app.status === "CONTACTADO")) {

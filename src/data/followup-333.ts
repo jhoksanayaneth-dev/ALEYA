@@ -1,5 +1,7 @@
 /**
- * Guía de acompañamiento post-adopción basada en la regla 3-3-3 (días 3, 15, 30 y 90).
+ * CÁPSULAS PSICOEDUCATIVAS DE LA REGLA 3-3-3 (post-adopción).
+ * Zona segura para la Psicóloga: este es SU contenido clínico. Ajusta el
+ * lenguaje según lo que escuches de adoptantes en Riohacha y Armenia.
  */
 import type { City } from "@/config/brand";
 import type { FollowupMilestone } from "@/lib/types";
