@@ -4,7 +4,7 @@
  *  - A1/QA-04: "Abrir acta" NO cambia el estado de la solicitud (el Acta nunca llama a setApplicationStatus).
  *  - Guardas de ruta: cada ruta del equipo va envuelta en la guarda; el Escudo exige organización verificada.
  *  - Sin servicios externos en el punto de extensión de AWS-IA (precisión n) y sin tocar la CSP.
- *  - Jamás hashear identificadores en el navegador ni exponer private.*.
+ *  - Jamás hashear identificadores en el navegador ni exponer private.* (reglas de seguridad del dominio).
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -50,17 +50,31 @@ describe("guardas de ruta intactas o más estrictas", () => {
 });
 
 describe("punto de extensión de AWS-IA (precisión n)", () => {
-  it("RevisarFoto existe, está vacío y no llama a servicios externos", () => {
+  it("RevisarFoto (vista) no hace llamadas de red: la única es revisar-foto-cliente.ts (AWS-IA)", () => {
     const f = leer("RevisarFoto.tsx");
     expect(f).not.toMatch(/fetch\(|XMLHttpRequest|WebSocket|sendBeacon|https?:\/\//);
     expect(f).toMatch(/export default function RevisarFoto/);
+    const sinComentarios = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    const conRed = fuentes().filter((n) => /(?<![\w.])fetch(?!\w)|XMLHttpRequest|WebSocket|sendBeacon/.test(sinComentarios(leer(n))));
+    expect(conRed).toEqual(["revisar-foto-cliente.ts"]);
   });
-  it("Publicar lo deja junto a la foto de portada", () => {
-    expect(leer("PublicarV2.tsx")).toMatch(/<RevisarFoto/);
+  it("el cliente: dirección solo de VITE_IA_FOTO_URL, sin credenciales, sin guardar la foto ni escribir en consola", () => {
+    const c = leer("revisar-foto-cliente.ts");
+    expect(c.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/https?:\/\/[a-z]/i);
+    expect(c).toMatch(/VITE_IA_FOTO_URL/);
+    expect(c).toMatch(/credentials: "omit"/);
+    expect(c).not.toMatch(/localStorage|indexedDB|offline-vault|safe-storage|console\./);
   });
-  it("no se toca la CSP (public/_headers no existe; customHttp.yml no cambia por esta sesión)", () => {
+  it("Publicar lo deja junto a la foto de portada y bloquea guardar si la portada es inapropiada", () => {
+    const p = leer("PublicarV2.tsx");
+    expect(p).toMatch(/<RevisarFoto/);
+    expect(p).toMatch(/esPortadaBloqueada\(/);
+    expect(p).toMatch(/&& !portadaBloqueada/);
+  });
+  it("la CSP ya permite la API de AWS-IA (us-east-2) sin cambiar customHttp.yml", () => {
     const hdr = readFileSync(join(process.cwd(), "customHttp.yml"), "utf8");
     expect(hdr).toMatch(/Content-Security-Policy/);
+    expect(hdr).toMatch(/connect-src[^"]*https:\/\/\*\.execute-api\.us-east-2\.amazonaws\.com/);
   });
 });
 

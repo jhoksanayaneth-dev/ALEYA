@@ -6,7 +6,7 @@
 
 ![Arquitectura de Aleya](docs/arquitectura-aleya.png)
 
-*El diagrama muestra la arquitectura objetivo. Hoy existen el navegador (PWA), Supabase y la preparación del despliegue en AWS Amplify Hosting; lo demás de AWS (API Gateway, Lambda, Rekognition, Bedrock, SAM y CloudShell) está **[PENDIENTE AWS-IA]**, como indica la tabla "Cómo usamos AWS". Versión vectorial: [`docs/arquitectura-aleya.svg`](docs/arquitectura-aleya.svg).*
+*El diagrama muestra la arquitectura objetivo. En el repositorio existen el navegador (PWA), Supabase, la preparación del despliegue en AWS Amplify Hosting y la revisión de fotos con IA (`infra/`: API Gateway, Lambda y Rekognition, con Bedrock opcional, definidos con AWS SAM). Falta **desplegar** esa API desde CloudShell (paso de William, `infra/README.md`) y conectar la URL en Amplify; ver la tabla "Cómo usamos AWS". Versión vectorial: [`docs/arquitectura-aleya.svg`](docs/arquitectura-aleya.svg).*
 
 ---
 
@@ -27,22 +27,22 @@ Aleya es una aplicación web instalable (PWA), pensada para celulares de gama me
 - **Acta de adopción con firma en pantalla**, que se genera y se sella en el celular **sin conexión**, con opción de enviar el radicado por WhatsApp.
 - **Escudo:** consulta de reportes **de la propia fundación** por cédula o celular. El identificador se guarda seudonimizado (HMAC-SHA256 calculado en el servidor); la base no guarda la cédula en texto plano.
 - **Seguimiento 3-3-3** (días 3, 15, 30 y 90) después de la adopción.
-- **Publicar un animal sin conexión:** hasta 3 fotos comprimidas en el celular (WebP, menos de 38 KB cada una, sin EXIF) que se guardan en una bandeja y se sincronizan al volver la señal.
-- **[PENDIENTE AWS-IA]** Revisión automática de la foto en AWS (que sea un perro o un gato y bloquear imágenes inapropiadas) y texto alternativo sugerido. Todavía no está construida.
+- **Publicar un animal sin conexión:** hasta 3 fotos recodificadas en el celular (WebP, o JPEG si el navegador no codifica WebP; objetivo de 38 KB cada una) que se guardan en una bandeja y se sincronizan al volver la señal.
+- **Revisión de la foto con IA (interfaz nueva, opcional):** el botón "Revisar foto", junto a la portada de Publicar, dice si se ve un perro o un gato ("Se ve un perro (99 %)"), avisa si la imagen es inapropiada (esa foto no puede quedar de portada) y sugiere una descripción editable para copiar. Aparece solo si el despliegue define `VITE_IA_FOTO_URL`; la foto se envía a AWS únicamente cuando se toca el botón y no se guarda. Es una ayuda: si la revisión falla, publicar sigue funcionando. **[PENDIENTE · William]** desplegar la API desde CloudShell y cargar esa variable en Amplify.
 
 ## Cómo usamos AWS
 | Servicio | Para qué | Estado |
 |---|---|---|
 | **AWS Amplify Hosting** | Publica la PWA con CDN y HTTPS, y aplica las cabeceras de seguridad (CSP) y la reescritura para la SPA, desde `amplify.yml`, `customHttp.yml` y `infra/amplify/`. | Preparado en el repositorio (`docs/DESPLIEGUE-AWS.md`). **[PENDIENTE · Adriana]** crear la app en la consola, cargar las variables y conectar la rama. |
-| **Amazon API Gateway (HTTP API)** | Punto de entrada de la revisión de fotos, con límite de solicitudes contra abuso y CORS solo al dominio de Aleya. | **[PENDIENTE AWS-IA]** (la CSP ya permite `https://*.execute-api.us-east-2.amazonaws.com`) |
-| **AWS Lambda** | Función `revisar-foto`: recibe la foto ya comprimida, la analiza y no la guarda. | **[PENDIENTE AWS-IA]** |
-| **Amazon Rekognition** | Confirma que la foto muestra un perro o un gato y bloquea imágenes inapropiadas antes de publicar. | **[PENDIENTE AWS-IA]** |
-| **Amazon Bedrock (Amazon Nova Lite)** | Sugiere un texto alternativo en español para la foto, que la fundación edita antes de guardar. | **[PENDIENTE AWS-IA]** (dejar la fila solo si queda activo; si no, quitarla) |
+| **Amazon API Gateway (HTTP API)** | Punto de entrada de la revisión de fotos (`POST /revisar-foto`), con límite de solicitudes contra abuso (2 por segundo, ráfaga de 5) y CORS solo al dominio de Aleya. Sin autorización: la limitan ese tope, el tamaño máximo de 1,5 MB y los permisos mínimos. | Definida en `infra/template.yaml` (`infra/README.md`). **[PENDIENTE · William]** desplegarla desde CloudShell. |
+| **AWS Lambda** | Función `revisar-foto` (Node.js 22, arm64): recibe la foto ya comprimida, la analiza y no la guarda ni la escribe en los registros. | Código y pruebas en `infra/`. **[PENDIENTE · William]** desplegarla. |
+| **Amazon Rekognition** | Detecta si la foto muestra un perro o un gato (`DetectLabels`) y marca las imágenes inapropiadas (`DetectModerationLabels`); la interfaz impide que una foto inapropiada quede de portada. | Llamado desde la Lambda; entra en funcionamiento al desplegarla. |
+| **Amazon Bedrock (Amazon Nova Lite)** | Opcional, se activa con `UsarBedrock`: escribe en español una descripción de la foto (máx. 150 caracteres) que la fundación edita. Apagado por defecto; sin él, la descripción es una plantilla ("Foto de un perro"). | Opcional, se activa con `UsarBedrock` (`infra/README.md`). |
 | **Amazon CloudWatch** | Registros y métricas de la función. | **[PENDIENTE AWS-IA]** (depende de la Lambda) |
 | **AWS Budgets** | Alerta de costo sobre el gasto de la cuenta. | **[PENDIENTE · Adriana]** (paso 1 de `docs/DEMO-CHECKLIST.md`) |
-| **AWS SAM + AWS CloudShell** | Infraestructura como código, desplegada desde CloudShell, sin claves de acceso en equipos personales. | **[PENDIENTE AWS-IA]** (hoy `infra/` solo trae la regla de reescritura de Amplify) |
+| **AWS SAM + AWS CloudShell** | Infraestructura como código (`infra/template.yaml`), desplegada desde CloudShell, sin claves de acceso en equipos personales. | Plantilla, código y guía listos en `infra/`. **[PENDIENTE · William]** ejecutar `sam deploy` en CloudShell. |
 
-La base de datos es **Supabase** (Postgres administrado; proyecto `aleya-demo` en *East US (North Virginia)*, **[PENDIENTE · Adriana]** por crear con `docs/DEMO-CHECKLIST.md`), con seguridad por filas (RLS), funciones RPC protegidas e ingreso con código por correo, sin contraseñas. La región de las funciones de AWS será `us-east-2` (Ohio) **[PENDIENTE AWS-IA]**.
+La base de datos es **Supabase** (Postgres administrado; proyecto `aleya-demo` en *East US (North Virginia)*, **[PENDIENTE · Adriana]** por crear con `docs/DEMO-CHECKLIST.md`), con seguridad por filas (RLS), funciones RPC protegidas e ingreso con código por correo, sin contraseñas. La región de las funciones de AWS es `us-east-2` (Ohio) (`infra/README.md`; la CSP ya la permite).
 
 ## Seguridad y privacidad
 - Nada personal es legible de forma anónima. El catálogo sale de una función (`get_catalog`) que devuelve solo columnas públicas.
@@ -55,9 +55,9 @@ La base de datos es **Supabase** (Postgres administrado; proyecto `aleya-demo` e
 Objetivo WCAG 2.2 AA: contraste verificado, foco visible, navegación con teclado, lectura en voz alta del test (interfaz nueva), áreas táctiles de 44 px y respeto por "reducir movimiento". Las pantallas de la interfaz nueva se revisan con axe (etiquetas `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` y `wcag22aa`) en pruebas automáticas, junto con comprobaciones de teclado y foco visible en las pantallas principales.
 
 ## Calidad
-- **343 pruebas unitarias** (Vitest) y **158 comprobaciones de seguridad SQL** (RLS y RPC, sobre PostgreSQL real con PGlite).
-- **134 pruebas de extremo a extremo** con Playwright (accesibilidad incluida); 2 se omiten a propósito (capturas solo del proyecto móvil).
-- **Peso (JS de arranque, gzip):** la interfaz actual (V1) en el build de demostración pesa 103,92 KB (CSS: 7,46 KB). **El presupuesto de 120 KB del proyecto no se cumple todavía** en el build estricto, que incluye el SDK de Supabase: 162,81 KB con la V1 y 158,32 KB con la interfaz nueva (`VITE_UI_V2=1`). La primera pantalla de la V2 pesa más de 120 KB si se suman sus partes compartidas (≈ 132 KB en el Inicio, medido en S6). Queda registrado para la fase de rendimiento.
+- **491 pruebas unitarias** (Vitest, incluidas las de `infra/`) y **158 comprobaciones de seguridad SQL** (RLS y RPC, sobre PostgreSQL real con PGlite).
+- **166 pruebas de extremo a extremo** con Playwright (accesibilidad incluida); 2 se omiten a propósito (capturas solo del proyecto móvil).
+- **Peso (JS de arranque, gzip):** la interfaz actual (V1) en el build de demostración pesa 103,92 KB (CSS: 7,46 KB). **El presupuesto de 120 KB del proyecto no se cumple todavía** en el build estricto, que incluye el SDK de Supabase: 162,80 KB con la V1 y 158,40 KB con la interfaz nueva (`VITE_UI_V2=1`). La primera pantalla de la V2 pesa más de 120 KB si se suman sus partes compartidas (≈ 132 KB en el Inicio, medido en S6). Queda registrado para la fase de rendimiento.
 - `npm run revisar-todo` (lint, pruebas, SQL, build y verificaciones) debe estar en verde antes de terminar cualquier tarea.
 
 ## Cómo correrlo
@@ -70,6 +70,7 @@ Sin `.env.local`, todo funciona en el navegador en **Modo Demo**, con datos fict
 - **Verlo en el celular** dentro de la misma red Wi-Fi: `npm run ver`. Por HTTP de red local el navegador desactiva algunas APIs seguras (como el sello SHA-256 del acta); para probarlo todo usa la URL HTTPS del despliegue.
 - **Base de datos de la demo:** `supabase/demo/aplicar-demo.sql` aplica las migraciones 0001 a 0006 y los datos ficticios (pasos en `docs/DEMO-CHECKLIST.md`).
 - **Despliegue en AWS Amplify:** `docs/DESPLIEGUE-AWS.md` (variables de entorno, regla de reescritura y verificación).
+- **Revisión de fotos con IA:** `infra/README.md` (AWS SAM en CloudShell) y la sección 7 de `docs/DESPLIEGUE-AWS.md`. En local, el botón "Revisar foto" solo aparece con `VITE_UI_V2=1` y `VITE_IA_FOTO_URL` (URL `https` de la API).
 
 | Para… | Ejecuta |
 |---|---|
