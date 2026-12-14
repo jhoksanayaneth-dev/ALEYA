@@ -4,6 +4,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 
 ## [Sin publicar]
 
+## [0.5.0] - 2026-12-14
+
 ### ADD
 - Agrega la función Lambda de revisión de fotos con Amazon Rekognition y Bedrock opcional detrás de API Gateway en AWS SAM.
 - Incorpora el cliente de revisión de fotos por HTTPS sin caché local ni bloqueo en caso de falla de red.
