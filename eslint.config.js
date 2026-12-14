@@ -44,7 +44,16 @@ export default tseslint.config(
     extends: [js.configs.recommended],
   },
   {
-    files: ["scripts/**/*.mjs", "supabase/tests/**/*.mjs", "eslint.config.js"],
+    // A3: pruebas de despliegue (Vitest, Node).
+    files: ["tests/despliegue/**/*.ts"],
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: { ...globals.node },
+    },
+  },
+  {
+    files: ["scripts/**/*.mjs", "supabase/tests/**/*.mjs", "tests/smoke/scripts/**/*.mjs", "eslint.config.js"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",
