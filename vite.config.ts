@@ -194,6 +194,6 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "tests/despliegue/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "tests/despliegue/**/*.test.ts", "infra/**/*.test.mjs"],
   },
 });
