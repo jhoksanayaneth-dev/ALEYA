@@ -4,6 +4,9 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 
 ## [Sin publicar]
 
+### CHANGE
+- Desacopla el motor de recálculo del semáforo y las guardas de membresía en módulos compartidos con pruebas unitarias.
+
 ## [0.3.1] - 2026-12-13
 
 ### CHANGE
