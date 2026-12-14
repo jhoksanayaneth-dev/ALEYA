@@ -111,7 +111,26 @@ Sin `.env.local`, todo funciona en el navegador en **Modo Demo**, con datos fict
 | **Jhoksana Herrera** | Psicología: diseño y validación del test y del lenguaje hacia las personas |
 
 ## Uso de inteligencia artificial
-Usamos asistentes de IA (Claude y Gemini) como herramientas de apoyo para diseño, código y pruebas. La idea, las decisiones de producto, la arquitectura, el criterio psicológico y la revisión de cada cambio son del equipo.
+Usamos asistentes de IA (Claude y Gemini) como herramientas de apoyo para diseño, código y pruebas. La idea, las decisiones de producto, la arquitectura, el criterio psicológico y la revisión de cada 
+cambio son del equipo.
+## Trabajo en equipo y trazabilidad en AWS
+Desplegamos Aleya en un **proyecto de AWS del equipo** (`aleya.hackathon.aws`, región us-east-2), siguiendo la guía de despliegue colaborativo del Bootcamp AWS desde Cero.
+
+| Integrante | Rol en el proyecto | Recursos de AWS que creó |
+|---|---|---|
+| Jhoksana Herrera | Dueña · Infraestructura y FinOps | Proyecto, MFA, AWS Budgets (alertas 50/80/100 %), revisión de CloudTrail |
+| William Castañeda | Miembro · Backend, datos e IA | API Gateway + AWS Lambda + Amazon Rekognition con AWS SAM (stack `aleya-ia`) |
+| Adriana Castañeda | Miembro · Frontend, autenticación y observabilidad | AWS Amplify Hosting, Amazon SES (códigos de acceso), alarmas y tablero de Amazon CloudWatch (stack `aleya-alarmas`) |
+
+- **Trazabilidad:** cada integrante trabajó con su propia identidad. En AWS CloudTrail, el campo `onBehalfOf` muestra quién creó cada recurso.
+- **Etiquetas en todos los recursos:** `Proyecto`, `Responsable` y `Entorno`.
+- **Seguridad:** MFA para los tres, sin claves de acceso fijas (todo por CloudShell), permisos mínimos por servicio. Única excepción: las credenciales SMTP de SES, limitadas a enviar correo.
+- **Costos:** créditos del plan gratuito (140 USD emitidos / 136,21 USD disponibles, vencen el 7 de diciembre de 2027), presupuesto de 20 USD con alertas.
+
+### Decisiones frente a la guía de referencia
+- **Frontend:** usamos AWS Amplify Hosting, que publica en Amazon CloudFront (CDN) y Amazon S3 administrados, con despliegue continuo desde GitHub.
+- **Datos y autenticación:** usamos Supabase (Postgres) en lugar de DynamoDB y Cognito, porque la seguridad de Aleya depende de reglas por fila (RLS) y funciones protegidas ya probadas (158 pruebas SQL) y del ingreso con código por correo. Los correos salen por **Amazon SES**.
+- **IA:** Amazon Rekognition revisa las fotos. Amazon Bedrock (Nova Lite) queda listo como opción, con límite de tokens de salida, y se activa con un parámetro.
 
 ## Licencia
 **[PENDIENTE · Adriana]** Elegir licencia (MIT u otra). Mientras no haya un archivo `LICENSE`, todos los derechos están reservados.
