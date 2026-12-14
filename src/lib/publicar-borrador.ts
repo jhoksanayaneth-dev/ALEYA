@@ -9,7 +9,8 @@
 import { CITY_INFO } from "@/config/brand";
 import { QUICK_TAGS } from "@/data/quick-tags";
 import type { PetDraft } from "@/lib/supabase-service";
-import type { OrganizationOption, PetSize, PetStatus, Sex, Species, Vector5D } from "@/lib/types";
+import type { City } from "@/config/brand";
+import type { Membership, OrganizationOption, PetSize, PetStatus, Sex, Species, Vector5D } from "@/lib/types";
 
 export const MAX_FOTOS = 3;
 export const CLAVE_BORRADOR = "borrador-expediente-v1";
@@ -108,4 +109,24 @@ export function armarBorradorAnimal(d: BorradorTexto, org: OrganizationOption, i
 
 export function puedeGuardarAnimal(d: BorradorTexto, org: OrganizationOption | null, guardando: boolean, progreso: string | null): boolean {
   return Boolean(org && d.name.trim().length >= 2 && !guardando && !progreso);
+}
+
+/**
+ * Organizacion elegida en la V2. El ORG_EDITOR siempre publica en la suya (la de su membresia); si la lista de
+ * organizaciones no la trae, se usan el id y el nombre de la membresia (la ciudad real la fija la base de datos
+ * por el id). La curaduria elige con el selector. La V1 no usa esta funcion.
+ */
+export function organizacionElegida(args: {
+  orgs: OrganizationOption[];
+  membership: Pick<Membership, "role" | "orgId" | "orgName"> & Partial<Pick<Membership, "orgVerified">>;
+  orgIdBorrador: string;
+  ciudadRespaldo: City;
+}): OrganizationOption | null {
+  const { orgs, membership, orgIdBorrador, ciudadRespaldo } = args;
+  if (membership.role === "ORG_EDITOR" && membership.orgId) {
+    const propia = orgs.find((o) => o.id === membership.orgId);
+    if (propia) return propia;
+    return { id: membership.orgId, name: membership.orgName ?? "Tu organización", city: ciudadRespaldo, verified: membership.orgVerified ?? true };
+  }
+  return orgs.find((o) => o.id === orgIdBorrador) ?? null;
 }

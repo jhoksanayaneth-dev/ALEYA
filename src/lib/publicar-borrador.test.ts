@@ -4,7 +4,7 @@
  * escribe sola, etiquetas rápidas que fijan dimensiones, ciudad de la organización.
  */
 import { describe, expect, it } from "vitest";
-import { alternarEtiqueta, armarBorradorAnimal, BORRADOR_VACIO, CLAVE_BORRADOR, ETAPAS_EDAD, historiaAutomatica, MAX_FOTOS, puedeGuardarAnimal } from "./publicar-borrador";
+import { alternarEtiqueta, armarBorradorAnimal, BORRADOR_VACIO, CLAVE_BORRADOR, ETAPAS_EDAD, historiaAutomatica, MAX_FOTOS, organizacionElegida, puedeGuardarAnimal } from "./publicar-borrador";
 
 const org = { id: "o1", name: "Fundación de Armenia", city: "Armenia" as const, verified: true };
 
@@ -69,5 +69,34 @@ describe("puedeGuardarAnimal", () => {
     expect(puedeGuardarAnimal({ ...BORRADOR_VACIO, name: "Coco" }, null, false, null)).toBe(false);
     expect(puedeGuardarAnimal({ ...BORRADOR_VACIO, name: "Coco" }, org, true, null)).toBe(false);
     expect(puedeGuardarAnimal({ ...BORRADOR_VACIO, name: "Coco" }, org, false, "Comprimiendo 1 de 2…")).toBe(false);
+  });
+});
+
+describe("organizacionElegida (V2: la organizacion sale de la membresia)", () => {
+  const editor = { role: "ORG_EDITOR" as const, orgId: "o1", orgName: "[DEMO] Fundacion Huellas" };
+  const lista = [org, { id: "o2", name: "Otra", city: "Riohacha" as const, verified: true }];
+
+  it("ORG_EDITOR: la organizacion queda elegida sola, con su nombre, y se puede guardar", () => {
+    const elegida = organizacionElegida({ orgs: lista, membership: editor, orgIdBorrador: "", ciudadRespaldo: "Armenia" });
+    expect(elegida?.id).toBe("o1");
+    expect(elegida?.name).toBeTruthy();
+    expect(puedeGuardarAnimal({ ...BORRADOR_VACIO, name: "Coco" }, elegida, false, null)).toBe(true);
+  });
+
+  it("ORG_EDITOR: aunque la lista de organizaciones llegue vacia, usa nombre y id de la membresia", () => {
+    const elegida = organizacionElegida({ orgs: [], membership: editor, orgIdBorrador: "", ciudadRespaldo: "Riohacha" });
+    expect(elegida).toMatchObject({ id: "o1", name: "[DEMO] Fundacion Huellas", city: "Riohacha" });
+    expect(puedeGuardarAnimal({ ...BORRADOR_VACIO, name: "Coco" }, elegida, false, null)).toBe(true);
+  });
+
+  it("ORG_EDITOR: ignora el orgId del borrador (siempre la suya)", () => {
+    expect(organizacionElegida({ orgs: lista, membership: editor, orgIdBorrador: "o2", ciudadRespaldo: "Armenia" })?.id).toBe("o1");
+  });
+
+  it("curaduria: sigue eligiendo con el selector; sin eleccion no hay organizacion", () => {
+    const curador = { role: "CURADOR" as const, orgId: null, orgName: null };
+    expect(organizacionElegida({ orgs: lista, membership: curador, orgIdBorrador: "", ciudadRespaldo: "Armenia" })).toBeNull();
+    expect(organizacionElegida({ orgs: lista, membership: curador, orgIdBorrador: "o2", ciudadRespaldo: "Armenia" })?.id).toBe("o2");
+    expect(organizacionElegida({ orgs: [], membership: curador, orgIdBorrador: "o2", ciudadRespaldo: "Armenia" })).toBeNull();
   });
 });
