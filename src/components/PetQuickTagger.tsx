@@ -11,55 +11,27 @@ import { CITY_INFO } from "@/config/brand";
 import { ARCHETYPES, PET_DIMENSION_COPY, QUICK_TAGS } from "@/data/quick-tags";
 import { newId } from "@/lib/ids";
 import { compressPhotosSequentially, type CompressedPhoto } from "@/lib/image-compressor";
+import {
+  alternarEtiqueta,
+  armarBorradorAnimal,
+  BORRADOR_VACIO as EMPTY,
+  CLAVE_BORRADOR as DRAFT_KEY,
+  ETAPAS_EDAD as AGE_STAGES,
+  etiquetaCiudad,
+  historiaAutomatica,
+  MAX_FOTOS as MAX_PHOTOS,
+  puedeGuardarAnimal,
+  type BorradorTexto as TextDraft,
+} from "@/lib/publicar-borrador";
 import { readJSON, removeKey, writeJSON } from "@/lib/safe-storage";
-import { savePetToOutbox, type PetDraft } from "@/lib/supabase-service";
-import { DIMENSIONS, type OrganizationOption, type PetSize, type PetStatus, type Sex, type Species, type Vector5D } from "@/lib/types";
-
-const MAX_PHOTOS = 3;
-const DRAFT_KEY = "borrador-expediente-v1";
-
-const AGE_STAGES = [
-  { label: "Cachorro", months: 4 },
-  { label: "Joven (1-2 a)", months: 18 },
-  { label: "Adulto (3-6 a)", months: 48 },
-  { label: "Senior (7+ a)", months: 96 },
-];
+import { savePetToOutbox } from "@/lib/supabase-service";
+import { DIMENSIONS, type OrganizationOption, type PetSize, type PetStatus } from "@/lib/types";
 
 const STATUSES: Array<{ id: PetStatus; label: string }> = [
   { id: "DISPONIBLE_ADOPCION", label: "🏡 Listo para adopción" },
   { id: "EN_RECUPERACION_APADRINABLE", label: "🩺 En recuperación: busca padrinos" },
   { id: "URGENTE_HOGAR_PASO", label: "🛟 Urgente: hogar de paso" },
 ];
-
-interface TextDraft {
-  name: string;
-  species: Species;
-  sex: Sex;
-  size: PetSize;
-  ageMonths: number;
-  status: PetStatus;
-  isSterilized: boolean;
-  isVaccinated: boolean;
-  tags: string[];
-  vector: Vector5D;
-  customStory: string;
-  orgId: string;
-}
-
-const EMPTY: TextDraft = {
-  name: "",
-  species: "PERRO",
-  sex: "HEMBRA",
-  size: "MEDIANO",
-  ageMonths: 18,
-  status: "DISPONIBLE_ADOPCION",
-  isSterilized: true,
-  isVaccinated: true,
-  tags: [],
-  vector: { E: 3, S: 3, T: 2, F: 2, C: 3 },
-  customStory: "",
-  orgId: "",
-};
 
 function Toggle({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -105,15 +77,7 @@ export default function PetQuickTagger({ organizations, fixedOrgId, onSaved }: P
 
   const set = <K extends keyof TextDraft>(k: K, v: TextDraft[K]) => setD((prev) => ({ ...prev, [k]: v }));
 
-  const toggleTag = (id: string) => {
-    setD((prev) => {
-      const active = prev.tags.includes(id);
-      const tags = active ? prev.tags.filter((t) => t !== id) : [...prev.tags, id];
-      const tag = QUICK_TAGS.find((t) => t.id === id);
-      const vector = !active && tag?.sets ? { ...prev.vector, ...tag.sets } : prev.vector;
-      return { ...prev, tags, vector };
-    });
-  };
+  const toggleTag = (id: string) => setD((prev) => alternarEtiqueta(prev, id));
 
   const onFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -135,49 +99,14 @@ export default function PetQuickTagger({ organizations, fixedOrgId, onSaved }: P
     });
   };
 
-  const healthTags = QUICK_TAGS.filter((t) => d.tags.includes(t.id) && t.category === "salud").map((t) => t.label);
-  const requiresYard = QUICK_TAGS.some((t) => d.tags.includes(t.id) && t.requiresYard);
+  const autoStory = useMemo(() => historiaAutomatica(d, etiquetaCiudad(org)), [d, org]);
 
-  const autoStory = useMemo(() => {
-    const name = d.name.trim() || (d.species === "PERRO" ? "Este peludo" : "Esta michi");
-    const stage = d.ageMonths <= 6 ? "cachorro" : d.ageMonths <= 24 ? "joven" : d.ageMonths <= 72 ? "adulto" : "senior";
-    const traits = QUICK_TAGS.filter((t) => d.tags.includes(t.id) && t.category !== "salud").map((t) => t.label.toLowerCase());
-    const need =
-      d.status === "DISPONIBLE_ADOPCION"
-        ? "está listo para una familia definitiva"
-        : d.status === "URGENTE_HOGAR_PASO"
-          ? "necesita con urgencia un hogar de paso"
-          : "está en recuperación y busca padrinos";
-    return `${name} es un ${d.species === "PERRO" ? "perro" : "gato"} ${stage} rescatado en ${org ? CITY_INFO[org.city].label : "nuestra ciudad"} que ${need}.${
-      traits.length ? ` Se caracteriza por: ${traits.join(", ")}.` : ""
-    } ${d.isSterilized ? "Se entrega esterilizado." : "Se entrega con compromiso de esterilización."} ${d.isVaccinated ? "Vacunas al día." : "Vacunación en curso."}`;
-  }, [d, org]);
-
-  const canSave = Boolean(org && d.name.trim().length >= 2 && !saving && !progress);
+  const canSave = puedeGuardarAnimal(d, org, saving, progress);
 
   const onSave = async () => {
     if (!org) return;
     setSaving(true);
-    const draft: PetDraft = {
-      id: newId(),
-      orgId: org.id,
-      orgName: org.name,
-      name: d.name.trim().slice(0, 40),
-      species: d.species,
-      sex: d.sex,
-      size: d.size,
-      ageMonths: d.ageMonths,
-      status: d.status,
-      city: org.city,
-      isSterilized: d.isSterilized,
-      isVaccinated: d.isVaccinated,
-      specialCondition: healthTags.length ? healthTags.join(" · ") : null,
-      story: (d.customStory.trim() || autoStory).slice(0, 600),
-      requiresEnclosedYard: requiresYard,
-      acceptsRemoteSponsorship: true,
-      vector: d.vector,
-      tags: d.tags,
-    };
+    const draft = armarBorradorAnimal(d, org, newId());
     try {
       await savePetToOutbox(draft, photos);
       setSavedName(draft.name);
