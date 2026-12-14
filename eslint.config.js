@@ -53,7 +53,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["scripts/**/*.mjs", "supabase/tests/**/*.mjs", "tests/smoke/scripts/**/*.mjs", "eslint.config.js"],
+    files: ["scripts/**/*.mjs", "supabase/tests/**/*.mjs", "tests/smoke/scripts/**/*.mjs", "infra/**/*.mjs", "eslint.config.js"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",
