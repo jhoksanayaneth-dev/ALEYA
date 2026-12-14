@@ -1,0 +1,143 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Aleya · Observabilidad de la revisión de fotos (CloudWatch + SNS).
+  Alarmas de errores, limitación y duración de la Lambda, errores 5xx y latencia
+  de la HTTP API, y un tablero. Se despliega DESPUÉS del stack aleya-ia.
+
+Parameters:
+  FunctionName:
+    Type: String
+    Description: Nombre físico de la Lambda RevisarFotoFunction del stack aleya-ia.
+  ApiId:
+    Type: String
+    Description: Id de la HTTP API del stack aleya-ia (10 caracteres).
+  CorreoAlertas:
+    Type: String
+    Description: Correo que recibe las alertas (debe confirmar la suscripción).
+
+Resources:
+  TemaAlertas:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: aleya-alertas
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref CorreoAlertas
+
+  AlarmaErroresLambda:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: aleya-revisar-foto-errores
+      AlarmDescription: La Lambda revisar-foto tuvo al menos un error en 5 minutos.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FunctionName
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref TemaAlertas]
+
+  AlarmaLimitacionLambda:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: aleya-revisar-foto-limitada
+      AlarmDescription: La Lambda revisar-foto fue limitada (throttling) en 5 minutos.
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FunctionName
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref TemaAlertas]
+
+  AlarmaDuracionLambda:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: aleya-revisar-foto-lenta
+      AlarmDescription: El percentil 90 de duración de la Lambda supera 6 segundos (timeout 10 s).
+      Namespace: AWS/Lambda
+      MetricName: Duration
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FunctionName
+      ExtendedStatistic: p90
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 6000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref TemaAlertas]
+
+  Alarma5xxApi:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: aleya-api-errores-5xx
+      AlarmDescription: La HTTP API devolvió errores 5xx en 5 minutos.
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref ApiId
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref TemaAlertas]
+
+  AlarmaLatenciaApi:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: aleya-api-latencia
+      AlarmDescription: El percentil 90 de latencia de la HTTP API supera 7 segundos.
+      Namespace: AWS/ApiGateway
+      MetricName: Latency
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref ApiId
+      ExtendedStatistic: p90
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 7000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref TemaAlertas]
+
+  Tablero:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: aleya-observabilidad
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {"type":"metric","x":0,"y":0,"width":12,"height":6,
+             "properties":{"title":"Lambda revisar-foto: invocaciones y errores","region":"${AWS::Region}","stat":"Sum","period":300,
+               "metrics":[["AWS/Lambda","Invocations","FunctionName","${FunctionName}"],[".","Errors",".","."],[".","Throttles",".","."]]}},
+            {"type":"metric","x":12,"y":0,"width":12,"height":6,
+             "properties":{"title":"Lambda revisar-foto: duración p90 (ms)","region":"${AWS::Region}","stat":"p90","period":300,
+               "metrics":[["AWS/Lambda","Duration","FunctionName","${FunctionName}"]]}},
+            {"type":"metric","x":0,"y":6,"width":12,"height":6,
+             "properties":{"title":"HTTP API: solicitudes y errores","region":"${AWS::Region}","stat":"Sum","period":300,
+               "metrics":[["AWS/ApiGateway","Count","ApiId","${ApiId}"],[".","4xx",".","."],[".","5xx",".","."]]}},
+            {"type":"metric","x":12,"y":6,"width":12,"height":6,
+             "properties":{"title":"HTTP API: latencia p90 (ms)","region":"${AWS::Region}","stat":"p90","period":300,
+               "metrics":[["AWS/ApiGateway","Latency","ApiId","${ApiId}"]]}}
+          ]
+        }
+
+Outputs:
+  TemaAlertasArn:
+    Value: !Ref TemaAlertas
+  Tablero:
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/aleya-observabilidad"
