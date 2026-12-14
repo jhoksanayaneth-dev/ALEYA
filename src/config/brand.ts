@@ -1,7 +1,16 @@
 /**
- * Configuración central de marca y cobertura territorial.
- * La plataforma opera únicamente en Riohacha (La Guajira) y Armenia (Quindío),
- * sincronizada con las restricciones del esquema SQL y el verificador de build.
+ * ============================================================================
+ *  CONFIGURACIÓN CENTRAL DE MARCA Y TERRITORIO
+ * ============================================================================
+ *  ¿Quieres cambiar el nombre del proyecto? Cambia SOLO la línea ACTIVE_BRAND.
+ *  Opciones evaluadas en la génesis del proyecto: "Aleya", "Kálido", "Kanas".
+ *
+ *  REGLA INQUEBRANTABLE: el software opera EXCLUSIVAMENTE en dos ciudades:
+ *  Riohacha (La Guajira) y Armenia (Quindío). No agregues más ciudades aquí:
+ *  la base de datos las rechaza con CHECK (ciudad IN ('Riohacha','Armenia'))
+ *  y el script `npm run verificar:ciudades` bloquea el build si aparecen
+ *  municipios descartados en el código.
+ * ============================================================================
  */
 
 const BRAND_OPTIONS = {
@@ -24,6 +33,7 @@ const BRAND_OPTIONS = {
 
 export type BrandKey = keyof typeof BRAND_OPTIONS;
 
+/** ⬇️ CAMBIA AQUÍ EL NOMBRE (1 segundo): "Aleya" | "Kálido" | "Kanas" */
 export const ACTIVE_BRAND: BrandKey = "Aleya";
 
 export const BRAND = BRAND_OPTIONS[ACTIVE_BRAND];
@@ -72,8 +82,16 @@ export function otherCity(city: City): City {
   return city === "Riohacha" ? "Armenia" : "Riohacha";
 }
 
+/** Fechas maestras del cronograma (calibradas al 17-oct-2026). */
+export const PROJECT_DATES = {
+  baseline: "2026-10-17",
+  riohachaFieldWindowEnds: "2026-11-22",
+  launch: "2026-12-20",
+} as const;
 
 /**
- * Versión vigente del texto de consentimiento para tratamiento de datos (Ley 1581 de 2012).
+ * Versión del texto de consentimiento Habeas Data (Ley 1581 de 2012).
+ * v2 (A2): agrega el cruce confidencial con reportes del Escudo (CUM-04) y la
+ * declaración de mayoría de edad (CUM-05). Textos en src/data/textos-adoptante.ts.
  */
-export const CONSENT_VERSION = "habeas-data-v1-2026-12";
+export const CONSENT_VERSION = "habeas-data-v2-2026-12";

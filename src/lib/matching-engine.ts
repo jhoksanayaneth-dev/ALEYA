@@ -1,7 +1,26 @@
 /**
- * Motor de compatibilidad ética en cinco dimensiones [E, S, T, F, C].
- * Evalúa primero reglas de bloqueo (vivienda sin permiso, banderas críticas y brecha de convivencia)
- * y luego calcula afinidad ponderada con penalización asimétrica según la naturaleza de cada dimensión.
+ * ============================================================================
+ *  MOTOR DE EMPAREJAMIENTO ÉTICO 5D  ·  [E, S, T, F, C]
+ * ============================================================================
+ *  Capa 1 · Reglas duras (knock-outs éticos): banderas BLOQUEO del test,
+ *           arriendo sin permiso y riesgo para niños/otras mascotas.
+ *  Capa 2 · Distancia psicométrica asimétrica por dimensión:
+ *    E (energía)  -> SIMÉTRICA: penaliza ambos extremos desajustados.
+ *    S, T, F      -> CAPACIDAD: solo penaliza si el animal exige MÁS de lo que
+ *                    el humano ofrece (humano >= animal = 100%).
+ *    C (hogar)    -> REQUISITO INVERSO: la complejidad del hogar humano
+ *                    (niños, otras mascotas) NO puede superar la sociabilidad
+ *                    del animal. Hogar sereno (C=1) es apto para cualquiera.
+ *
+ *  🐞 Corrección de auditoría (CRÍTICO): la versión anterior calculaba
+ *  calcCapacityScore(5 - pet.sociability, adopter.C), lo que daba 100% a un
+ *  gato tímido (sociabilidad 1) en un hogar con niños pequeños (C=5) y
+ *  penalizaba al hogar santuario ideal (C=1). Ver pruebas de borde en
+ *  matching-engine.test.ts.
+ *
+ *  Pesos, umbrales y penalizaciones viven en src/data/psychometric-test.json
+ *  (sección "matching") para que la Psicóloga los calibre sin tocar código.
+ * ============================================================================
  */
 import testData from "@/data/psychometric-test.json";
 import type { AdopterProfile, Dimension, HousingContext, Pet, TriageStatus, Vector5D } from "@/lib/types";

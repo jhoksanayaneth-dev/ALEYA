@@ -110,6 +110,8 @@ export interface ApplicationRecord {
   /** Alerta del Escudo (calculada en el servidor; nunca la ve el solicitante). */
   shieldFlag: boolean;
   shieldSeverity: string | null;
+  /** A3 · SEG-02: entró cuando la mascota (40/24 h) o la plataforma (600/24 h) superaban su límite. Posible spam: revisar con calma. */
+  spamSuspect: boolean;
   notes: string | null;
   source: DataSource;
 }

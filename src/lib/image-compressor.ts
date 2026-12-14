@@ -1,7 +1,23 @@
 /**
- * Compresor de fotografías en cliente (< 38 KB) con bajo consumo de memoria.
- * Detecta soporte real de codificación WebP (con respaldo JPEG en Safari/iOS),
- * reduce resolución en decodificación y busca la calidad óptima mediante búsqueda binaria.
+ * ============================================================================
+ *  COMPRESOR EXTREMO DE FOTOS (< 38 KB) SEGURO EN MEMORIA
+ * ============================================================================
+ *  Pensado para Android de gama baja (2 GB de RAM) en Riohacha y para iPhone.
+ *
+ *  Correcciones frente a la versión anterior (auditoría):
+ *  1. Safari/iOS NO codifica WebP en <canvas>: toBlob('image/webp') devuelve
+ *     PNG en silencio. El código viejo lo nombraba ".webp" con un PNG de
+ *     300 KB adentro. Aquí detectamos el formato real y usamos JPEG si hace
+ *     falta (el bucket acepta image/webp e image/jpeg).
+ *  2. Decodificar una foto de 12 MP ocupa ~48 MB de RAM. Usamos
+ *     createImageBitmap con resizeWidth (decodificación reducida) cuando el
+ *     navegador lo soporta, y procesamos UNA foto a la vez.
+ *  3. Se liberan bitmaps y canvas (width = 0) para que el recolector de
+ *     basura recupere memoria entre fotos.
+ *  4. No crea object URLs: quien muestre la vista previa debe revocarlas
+ *     (ver hook useObjectUrl en src/components/ui/useObjectUrl.ts).
+ *  5. Búsqueda binaria de calidad (≤ 7 codificaciones) en vez de pasos fijos.
+ * ============================================================================
  */
 
 export interface CompressedPhoto {

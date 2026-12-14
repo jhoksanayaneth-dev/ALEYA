@@ -1,10 +1,21 @@
 /**
- * Capa híbrida de acceso a datos: conecta con Supabase cuando existen credenciales
- * o habilita automáticamente el Modo Demo local para desarrollo y pruebas sin conexión.
- * La publicación de mascotas sigue siempre un flujo local-first mediante IndexedDB.
+ * ============================================================================
+ *  CAPA DE DATOS HÍBRIDA  ·  Supabase (producción) ↔ Modo Demo (100% local)
+ * ============================================================================
+ *  - Sin variables de entorno => MODO DEMO: todo funciona en el navegador con
+ *    datos ficticios de Riohacha y Armenia (ideal para mostrar en campo y para
+ *    que la Psicóloga programe sin tocar la base de datos real).
+ *  - Con variables => Supabase. La seguridad NO depende de este archivo: vive
+ *    en RLS + RPC SECURITY DEFINER (ver supabase/migrations/0001_*.sql).
+ *
+ *  Local-First: publicar una mascota SIEMPRE escribe primero en la bóveda
+ *  IndexedDB y luego sincroniza. Un solo camino de código para online y
+ *  offline = menos bugs.
+ * ============================================================================
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { CONSENT_VERSION, type City, isCity } from "@/config/brand";
+import { modoActual } from "@/lib/entorno";
 import { DEMO_APPLICATIONS, DEMO_ORGS, DEMO_PETS } from "@/data/demo-seed";
 import { sanitizeVector } from "@/lib/matching-engine";
 import type { CompressedPhoto } from "@/lib/image-compressor";
@@ -22,6 +33,8 @@ import {
 import { newId } from "@/lib/ids";
 import { petIllustration } from "@/lib/pet-illustration";
 import { sanitizeAnswers } from "@/lib/psychometrics";
+import { tiposPermitidos } from "@/lib/tipos-solicitud";
+import { TEXTOS_ADOPTANTE } from "@/data/textos-adoptante";
 import type {
   AdopterProfile,
   ApplicationRecord,
@@ -400,6 +413,11 @@ export async function submitApplication(input: SubmitApplicationInput): Promise<
   if (!input.consentHabeasData) {
     return { ok: false, id: null, message: "Debes autorizar el tratamiento de datos (Ley 1581) para postularte." };
   }
+  // S2 · DOM-02: con una bandera de bienestar solo se apadrina. La interfaz ya lo oculta;
+  // esto cubre el Modo Demo (paridad con la migración 0006, que lo impide en el servidor).
+  if (!tiposPermitidos(input.profile).includes(input.type)) {
+    return { ok: false, id: null, message: TEXTOS_ADOPTANTE.soloApadrinar.envio };
+  }
   const sb = getSupabase();
   const id = newId();
 
@@ -425,6 +443,7 @@ export async function submitApplication(input: SubmitApplicationInput): Promise<
       answers: input.profile.answers,
       shieldFlag: false,
       shieldSeverity: null,
+      spamSuspect: false,
       notes: null,
       source: "DEMO",
     });
@@ -453,6 +472,9 @@ export async function submitApplication(input: SubmitApplicationInput): Promise<
     },
   });
   if (error) {
+    if (/SOLO_APADRINAMIENTO/.test(error.message)) {
+      return { ok: false, id: null, message: TEXTOS_ADOPTANTE.soloApadrinar.envio };
+    }
     if (/RATE_LIMIT/.test(error.message)) {
       return { ok: false, id: null, message: "Ya enviaste varias solicitudes hoy. Espera la respuesta de la fundación (protección anti-spam)." };
     }
@@ -478,6 +500,7 @@ interface ApplicationRow {
   answers: Record<string, string> | null;
   shield_flag: boolean;
   shield_severity: string | null;
+  spam_suspect: boolean | null;
   notes: string | null;
   pets: {
     name: string;
@@ -504,7 +527,7 @@ export async function listApplications(): Promise<ApplicationRecord[]> {
   const { data, error } = await sb
     .from("applications")
     .select(
-      "id, created_at, type, status, pet_id, applicant_name, applicant_whatsapp, applicant_city, housing_type, is_rented, has_landlord_permission, has_safety_nets, answers, shield_flag, shield_severity, notes, pets ( name, ciudad, species, photo_paths, special_condition, requires_enclosed_yard, vec_e, vec_s, vec_t, vec_f, vec_c )",
+      "id, created_at, type, status, pet_id, applicant_name, applicant_whatsapp, applicant_city, housing_type, is_rented, has_landlord_permission, has_safety_nets, answers, shield_flag, shield_severity, spam_suspect, notes, pets ( name, ciudad, species, photo_paths, special_condition, requires_enclosed_yard, vec_e, vec_s, vec_t, vec_f, vec_c )",
     )
     .order("created_at", { ascending: false })
     .limit(300);
@@ -534,6 +557,7 @@ export async function listApplications(): Promise<ApplicationRecord[]> {
     answers: sanitizeAnswers(r.answers ?? {}),
     shieldFlag: r.shield_flag,
     shieldSeverity: r.shield_severity,
+    spamSuspect: r.spam_suspect === true,
     notes: r.notes,
     source: "SUPABASE",
   }));
@@ -632,7 +656,9 @@ export const DEMO_MEMBERSHIP: Membership = {
 
 export async function getMembership(): Promise<Membership | null> {
   const sb = getSupabase();
-  if (!sb) return DEMO_MEMBERSHIP;
+  // SEG-04: la curaduría de demostración solo existe en Modo Demo explícito,
+  // nunca en un despliegue de producción que perdió sus variables.
+  if (!sb) return modoActual() === "DEMO" ? DEMO_MEMBERSHIP : null;
   const { data: sessionData } = await sb.auth.getSession();
   if (!sessionData.session) return null;
   const { data, error } = await sb.rpc("my_membership");

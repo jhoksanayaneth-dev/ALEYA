@@ -1,7 +1,18 @@
 /**
- * Bóveda local sobre IndexedDB y bandeja de salida para operación sin conexión.
- * Almacena fotografías como Blob binarios y encola expedientes con identificador único
- * para sincronización idempotente cuando regresa la conectividad.
+ * ============================================================================
+ *  BÓVEDA OFFLINE REAL (IndexedDB)  ·  Bandeja de salida Local-First
+ * ============================================================================
+ *  Por qué IndexedDB y no localStorage: localStorage solo guarda texto. El
+ *  código anterior hacía JSON.stringify de objetos File y las fotos se
+ *  perdían en silencio al quedarse sin señal. IndexedDB guarda Blobs reales.
+ *
+ *  Modelo: cada expediente creado en campo (con o sin señal) entra PRIMERO
+ *  aquí con un id UUID generado en el celular. El sincronizador
+ *  (supabase-service.syncOutbox) lo sube cuando hay red. Como el id es el
+ *  mismo en cada reintento, subir dos veces NO duplica (idempotencia).
+ *
+ *  Sin dependencias externas: API nativa envuelta en promesas.
+ * ============================================================================
  */
 
 const DB_NAME = "aleya-boveda";
