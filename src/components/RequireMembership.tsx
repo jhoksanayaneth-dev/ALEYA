@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Lock } from "lucide-react";
 import { useApp } from "@/app/AppContext";
+import { decidirAcceso } from "@/lib/acceso-equipo";
 import type { Membership } from "@/lib/types";
 
 interface Props {
@@ -15,8 +16,10 @@ interface Props {
 
 export default function RequireMembership({ children, requireVerified = false }: Props) {
   const { membership, membershipLoading } = useApp();
-  if (membershipLoading) return <p className="py-10 text-center text-sm text-slate-500">Verificando acceso…</p>;
-  if (!membership) {
+  // S7 · D4: la decisión (cargando / sin sesión / pendiente / permitido) es la misma de la V2 (src/lib/acceso-equipo.ts).
+  const acceso = decidirAcceso({ membership, cargando: membershipLoading, requiereVerificada: requireVerified });
+  if (acceso === "cargando") return <p className="py-10 text-center text-sm text-slate-500">Verificando acceso…</p>;
+  if (acceso === "sin-sesion" || !membership) {
     return (
       <div className="tarjeta mx-auto max-w-md p-6 text-center">
         <Lock className="mx-auto h-8 w-8 text-slate-400" />
@@ -28,8 +31,7 @@ export default function RequireMembership({ children, requireVerified = false }:
       </div>
     );
   }
-  const verified = membership.role !== "ORG_EDITOR" || membership.orgVerified;
-  if (requireVerified && !verified) {
+  if (acceso === "pendiente") {
     return (
       <div className="tarjeta mx-auto max-w-md p-6 text-center text-sm text-slate-700">
         Tu organización aún está en verificación. Cuando la curaduría la apruebe, tendrás acceso a esta herramienta.

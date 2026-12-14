@@ -12,59 +12,21 @@ import { CITY_INFO, type City } from "@/config/brand";
 import { TEXTOS_FUNDACION } from "@/data/textos-fundacion";
 import CitySelector from "@/components/CitySelector";
 import DimensionBars from "@/components/DimensionBars";
-import { calculateEthicalMatch, type MatchResult } from "@/lib/matching-engine";
 import { toWhatsAppNumber } from "@/lib/phone";
-import { computePsychometrics, QUESTIONS } from "@/lib/psychometrics";
+import { QUESTIONS } from "@/lib/psychometrics";
 import { SEVERITY_LABEL, type AlertSeverity } from "@/lib/security-shield";
 import { listApplications, listFollowups, recordFollowup, setApplicationStatus } from "@/lib/supabase-service";
-import type { ApplicationRecord, ApplicationStatus, FollowupMilestone, HousingContext, TriageStatus } from "@/lib/types";
+import { bandejaDe, contarBandejas, evaluate, GESTIONADOS as MANAGED, HITOS_333 as MILESTONES, type Bandeja as Bucket, type Evaluated } from "@/lib/triaje";
+import type { ApplicationRecord, ApplicationStatus, FollowupMilestone } from "@/lib/types";
 import { buildWhatsAppLink, foundationResponseLines, housingLabel } from "@/lib/whatsapp";
 
-type Bucket = "VERDE" | "AMARILLO" | "ROJO" | "GESTIONADOS";
-const MANAGED: ApplicationStatus[] = ["CONTACTADO", "APROBADO", "DESCARTADO"];
-const MILESTONES: Array<{ id: FollowupMilestone; label: string }> = [
-  { id: "DIA_3", label: "Día 3" },
-  { id: "DIA_15", label: "Día 15" },
-  { id: "DIA_30", label: "Día 30" },
-  { id: "DIA_90", label: "Día 90" },
-];
+// S7 · D4: la lógica del Semáforo (evaluate, bandejas) vive en src/lib/triaje.ts y la comparte la V2.
+// Se re-exporta aquí porque las pruebas del triaje (matching-engine.test.ts) la importan desde este archivo.
+// eslint-disable-next-line react-refresh/only-export-components
+export { evaluate };
+export type { Evaluated };
 
-export interface Evaluated {
-  app: ApplicationRecord;
-  match: MatchResult;
-  triage: TriageStatus;
-  tampered: boolean;
-  /** Menos respuestas que preguntas vigentes: nunca puede ser Verde (QA-01). */
-  incomplete: boolean;
-  answeredCount: number;
-  /** Vivienda usada en el cálculo: la de la respuesta q4; el payload solo es respaldo (QA-02). */
-  housing: HousingContext;
-  tags: string[];
-  vector: ReturnType<typeof computePsychometrics>["vector"];
-}
-
-// eslint-disable-next-line react-refresh/only-export-components -- se exporta para las pruebas del triaje (matching-engine.test.ts)
-export function evaluate(app: ApplicationRecord): Evaluated {
-  const psy = computePsychometrics(app.answers);
-  const housing: HousingContext = psy.housingFromAnswers ? { ...app.housing, ...psy.housingFromAnswers } : app.housing;
-  const match = calculateEthicalMatch(
-    { vector: app.petVector, species: app.petSpecies, requiresEnclosedYard: app.petRequiresYard, specialCondition: app.petSpecialCondition },
-    { vector: psy.vector, housing, flags: psy.flags, tags: psy.tags },
-  );
-  const incomplete = psy.answeredCount < QUESTIONS.length;
-  let triage = match.status;
-  // Test incompleto: tope en Amarillo (un Rojo se mantiene Rojo; nunca se suaviza).
-  if (incomplete && triage === "FILTRO_VERDE") triage = "FILTRO_AMARILLO";
-  if (app.shieldFlag) triage = "FILTRO_ROJO";
-  const sentStatus = MANAGED.includes(app.status) ? null : app.status;
-  const tampered = sentStatus !== null && !app.shieldFlag && sentStatus !== match.status;
-  return { app, match, triage, tampered, incomplete, answeredCount: psy.answeredCount, housing, tags: psy.tags, vector: psy.vector };
-}
-
-function bucketOf(e: Evaluated): Bucket {
-  if (MANAGED.includes(e.app.status)) return "GESTIONADOS";
-  return e.triage === "FILTRO_VERDE" ? "VERDE" : e.triage === "FILTRO_AMARILLO" ? "AMARILLO" : "ROJO";
-}
+const bucketOf = bandejaDe;
 
 const BUCKETS: Array<{ id: Bucket; label: string; hint: string; cls: string }> = [
   { id: "VERDE", label: "Verde", hint: "Ideales, sin alertas", cls: "border-marca-500 bg-marca-50 text-marca-900" },
@@ -103,11 +65,7 @@ export default function FoundationTriageDashboard({ defaultCity }: { defaultCity
   }, [reloadKey]);
 
   const evaluated = useMemo(() => (apps ?? []).filter((a) => a.petCity === city).map(evaluate), [apps, city]);
-  const counts = useMemo(() => {
-    const c: Record<Bucket, number> = { VERDE: 0, AMARILLO: 0, ROJO: 0, GESTIONADOS: 0 };
-    evaluated.forEach((e) => c[bucketOf(e)]++);
-    return c;
-  }, [evaluated]);
+  const counts = useMemo(() => contarBandejas(evaluated), [evaluated]);
   const visible = evaluated.filter((e) => bucketOf(e) === bucket).sort((a, b) => b.match.score - a.match.score);
 
   const changeStatus = async (id: string, status: ApplicationStatus) => {
