@@ -1,7 +1,11 @@
 /**
- * Envoltorio seguro de localStorage para preferencias y textos livianos.
- * Tolera modo incógnito o cuota llena sin interrumpir la aplicación; los archivos
- * binarios deben almacenarse siempre en IndexedDB (offline-vault.ts).
+ * Envoltorio seguro de localStorage.
+ *
+ * - En modo incógnito, Safari o con el almacenamiento lleno, localStorage LANZA
+ *   excepciones: aquí nunca rompen la app.
+ * - localStorage SOLO guarda texto. Fotos (File/Blob) van a IndexedDB a través
+ *   de src/lib/offline-vault.ts. Guardar un File aquí lo convierte en "{}" y se
+ *   pierde en silencio (bug encontrado en la auditoría del código anterior).
  */
 
 const PREFIX = "aleya:";

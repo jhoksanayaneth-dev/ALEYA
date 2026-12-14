@@ -4,14 +4,41 @@
  */
 import { CITIES, CITY_INFO, type City } from "@/config/brand";
 
+/** Clases de la interfaz V2 (S5 · D2): las pasa src/app/v2 con sus tokens; sin ellas, la V1 queda igual. */
+export interface ClasesCiudadV2 {
+  leyenda: string;
+  grupo: string;
+  opcion: string;
+  activa: string;
+  inactiva: string;
+  nombre: string;
+  detalle: string;
+}
+
 interface Props {
   value: City | null;
   onChange: (city: City) => void;
   label?: string;
   compact?: boolean;
+  v2?: ClasesCiudadV2;
 }
 
-export default function CitySelector({ value, onChange, label = "¿En qué ciudad estás?", compact = false }: Props) {
+export default function CitySelector({ value, onChange, label = "¿En qué ciudad estás?", compact = false, v2 }: Props) {
+  if (v2) {
+    return (
+      <fieldset>
+        <legend className={v2.leyenda}>{label}</legend>
+        <div role="radiogroup" className={v2.grupo}>
+          {CITIES.map((c) => (
+            <button key={c} type="button" role="radio" aria-checked={value === c} onClick={() => onChange(c)} className={`${v2.opcion} ${value === c ? v2.activa : v2.inactiva}`}>
+              <span className={v2.nombre}>{CITY_INFO[c].label}</span>
+              <span className={v2.detalle}>{CITY_INFO[c].department}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    );
+  }
   return (
     <fieldset>
       <legend className="etiqueta mb-2">{label}</legend>

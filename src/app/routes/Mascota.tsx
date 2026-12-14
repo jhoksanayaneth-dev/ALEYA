@@ -9,16 +9,28 @@ import { Link, useParams } from "react-router";
 import { ArrowLeft, CircleCheck, HandHeart, Lock, MessageCircle, Share2, ShieldCheck, Sparkles, Stethoscope, TriangleAlert, Unlock } from "lucide-react";
 import { BRAND, CITY_INFO } from "@/config/brand";
 import { useApp } from "@/app/AppContext";
+import { TEXTOS_ADOPTANTE } from "@/data/textos-adoptante";
 import DimensionBars from "@/components/DimensionBars";
 import { MatchBadge } from "@/components/PetCard";
+import {
+  armarPayloadSolicitud,
+  COMPROMISOS_INICIALES,
+  compromisosCompletos,
+  compromisosDeMascota,
+  enlaceWhatsAppFundacion,
+  evaluarAccionesFicha,
+  intencionInicialMascota,
+  puedeEnviarSolicitud,
+  requiereCompromisosTenencia,
+  validarCelularSolicitud,
+  type CompromisosMascota,
+} from "@/lib/ficha-solicitud";
 import { ageLabel, STATUS_CHIP } from "@/lib/pet-labels";
 import { matchPetWithProfile } from "@/lib/matching-engine";
-import { formatMobile, normalizeColombianMobile, toWhatsAppNumber } from "@/lib/phone";
 import { shareOrDownloadCard } from "@/lib/share-card";
 import { fetchPet, submitApplication } from "@/lib/supabase-service";
 import type { ApplicationType, Pet } from "@/lib/types";
-import { applicantToFoundationLines, buildWhatsAppLink } from "@/lib/whatsapp";
-import { FLAG_DEFINITIONS } from "@/lib/matching-engine";
+import { textosParaAdoptante } from "@/lib/razones-adoptante";
 
 const INTENTS: Array<{ id: ApplicationType; label: string }> = [
   { id: "ADOPCION", label: "🏡 Adoptar" },
@@ -31,8 +43,10 @@ export default function Mascota() {
   const { profile, setProfile } = useApp();
   const [pet, setPet] = useState<Pet | null | undefined>(undefined);
   const [intent, setIntent] = useState<ApplicationType>("ADOPCION");
-  const [checks, setChecks] = useState({ condicion: false, hogar: false, seguimiento: false });
+  const [checks, setChecks] = useState<CompromisosMascota>(COMPROMISOS_INICIALES);
   const [consent, setConsent] = useState(false);
+  // CUM-05: declaración de mayoría de edad, obligatoria y desmarcada por defecto.
+  const [adult, setAdult] = useState(false);
   const [phone, setPhone] = useState(profile?.whatsapp ?? "");
   const [honeypot, setHoneypot] = useState("");
   const [sending, setSending] = useState(false);
@@ -45,8 +59,7 @@ export default function Mascota() {
       fetchPet(id).then((p) => {
         if (!alive) return;
         setPet(p);
-        if (p?.status === "URGENTE_HOGAR_PASO") setIntent("HOGAR_DE_PASO");
-        else if (p && p.status !== "DISPONIBLE_ADOPCION") setIntent("APADRINAMIENTO");
+        if (p) setIntent(intencionInicialMascota(p.status));
       });
     return () => {
       alive = false;
@@ -54,6 +67,7 @@ export default function Mascota() {
   }, [id]);
 
   const match = useMemo(() => (pet && profile ? matchPetWithProfile(pet, profile) : null), [pet, profile]);
+  const textos = useMemo(() => (match && profile ? textosParaAdoptante(match, profile) : null), [match, profile]);
 
   if (pet === undefined) return <p className="py-10 text-center text-sm text-slate-500">Cargando…</p>;
   if (pet === null)
@@ -66,34 +80,37 @@ export default function Mascota() {
       </div>
     );
 
-  const normalizedPhone = normalizeColombianMobile(phone);
-  const adoptionBlocked = intent === "ADOPCION" && match?.status === "FILTRO_ROJO";
-  const needsChecks = intent !== "APADRINAMIENTO";
-  const checksOk = !needsChecks || (checks.condicion && checks.hogar && checks.seguimiento);
-  const canSubmit = Boolean(profile && match && normalizedPhone && consent && checksOk && !adoptionBlocked && !sending);
+  const validacionCelular = validarCelularSolicitud(phone);
+  const normalizedPhone = validacionCelular.normalizado;
+  // S2 · DOM-02: con una bandera de bienestar solo se ofrece "Apadrinar" (la 0006 lo impide en el servidor).
+  const estadoAcciones = evaluarAccionesFicha(profile, match, intent, pet.name);
+  const { permitidos, soloApadrinar, tipoSeleccionado: tipo, adopcionBloqueada: adoptionBlocked } = estadoAcciones;
+  const needsChecks = requiereCompromisosTenencia(tipo);
+  const checksOk = compromisosCompletos(tipo, checks);
+  const canSubmit = puedeEnviarSolicitud({ profile, match, tipo, normalizedPhone, checks, adult, consent, sending });
   const petUrl = `${window.location.origin}/mascota/${pet.id}`;
 
   const onSubmit = async () => {
     if (!profile || !match || !normalizedPhone) return;
     setSending(true);
-    const withPhone = { ...profile, whatsapp: normalizedPhone };
-    setProfile(withPhone);
-    const r = await submitApplication({
+    const { perfilActualizado, payload } = armarPayloadSolicitud({
       pet,
-      profile: withPhone,
-      type: intent,
-      clientScore: match.score,
-      clientStatus: match.status,
-      consentHabeasData: consent,
+      profile,
+      normalizedPhone,
+      tipo,
+      match,
+      consent,
       honeypot,
     });
+    setProfile(perfilActualizado);
+    const r = await submitApplication(payload);
     setResult(r);
     setSending(false);
   };
 
   const waLink =
     profile && match && normalizedPhone
-      ? buildWhatsAppLink(pet.orgWhatsapp ? toWhatsAppNumber(pet.orgWhatsapp.replace(/^57/, "")) : null, applicantToFoundationLines(pet, { ...profile, whatsapp: normalizedPhone }, match, intent))
+      ? enlaceWhatsAppFundacion(pet, { ...profile, whatsapp: normalizedPhone }, match, tipo)
       : null;
 
   return (
@@ -167,31 +184,24 @@ export default function Mascota() {
           <section className="tarjeta space-y-4 p-5 sm:p-6">
             <h2 className="text-lg font-extrabold">Compatibilidad con tu hogar</h2>
             <DimensionBars vector={profile.vector} compare={pet.vector} vectorLabel="Tú" compareLabel={pet.name} />
+            {/* S4 · D-021: solo textos para el adoptante (nunca knock-outs ni foundationMessage: esos son del panel). */}
             <ul className="space-y-1.5 text-sm">
-              {match.knockouts.map((k) => (
-                <li key={k} className="flex gap-2 text-rose-800">
-                  <Lock className="mt-0.5 h-4 w-4 shrink-0" /> {k}
-                </li>
-              ))}
-              {match.alerts.map((a) => (
+              {textos!.aTenerEnCuenta.map((a) => (
                 <li key={a} className="flex gap-2 text-amber-900">
                   <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" /> {a}
                 </li>
               ))}
-              {match.strengths.map((s) => (
+              {textos!.fortalezas.map((s) => (
                 <li key={s} className="flex gap-2 text-marca-800">
                   <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" /> {s}
                 </li>
               ))}
             </ul>
-            {profile.flags
-              .map((f) => FLAG_DEFINITIONS[f])
-              .filter((d) => d && d.severity !== "ALERTA")
-              .map((d) => (
-                <p key={d!.adopterMessage} className="rounded-2xl bg-sky-50 p-3 text-sm text-sky-950">
-                  {d!.adopterMessage}
-                </p>
-              ))}
+            {textos!.mensajesBanderas.map((m) => (
+              <p key={m} className="rounded-2xl bg-sky-50 p-3 text-sm text-sky-950">
+                {m}
+              </p>
+            ))}
           </section>
         )
       )}
@@ -202,25 +212,33 @@ export default function Mascota() {
             {checksOk ? <Unlock className="h-5 w-5 text-marca-600" /> : <Lock className="h-5 w-5 text-amber-600" />} Postularme con conciencia
           </h2>
           <div className="flex flex-wrap gap-2">
-            {INTENTS.map((i) => (
+            {INTENTS.filter((i) => permitidos.includes(i.id)).map((i) => (
               <button
                 key={i.id}
                 type="button"
                 onClick={() => setIntent(i.id)}
-                className={`pildora ${intent === i.id ? "border-marca-600 bg-marca-600 text-white" : "border-slate-300 bg-white text-slate-700"}`}
+                aria-pressed={tipo === i.id}
+                className={`pildora ${tipo === i.id ? "border-marca-600 bg-marca-600 text-white" : "border-slate-300 bg-white text-slate-700"}`}
               >
                 {i.label}
               </button>
             ))}
           </div>
 
-          {adoptionBlocked && (
-            <p className="rounded-2xl bg-rose-50 p-3 text-sm text-rose-900">
-              Hoy la adopción de {pet.name} no es segura para ninguno de los dos. Puedes apadrinarlo o ser hogar de paso de otro rescatado.
-            </p>
+          {soloApadrinar && (
+            <div className="rounded-2xl bg-marca-50 p-4 text-sm text-marca-950" data-prueba="solo-apadrinar">
+              <p className="flex items-center gap-2 font-bold">
+                <HandHeart className="h-4 w-4" /> {TEXTOS_ADOPTANTE.soloApadrinar.titulo}
+              </p>
+              <p className="mt-1">{TEXTOS_ADOPTANTE.soloApadrinar.detalle.replace("{nombre}", pet.name)}</p>
+            </div>
           )}
 
-          {intent === "APADRINAMIENTO" && (
+          {adoptionBlocked && estadoAcciones.mensajeAdopcionBloqueada && (
+            <p className="rounded-2xl bg-arena-100 p-3 text-sm text-slate-800">{estadoAcciones.mensajeAdopcionBloqueada}</p>
+          )}
+
+          {tipo === "APADRINAMIENTO" && (
             <div className="rounded-2xl bg-marca-50 p-4 text-sm text-marca-950">
               <p className="flex items-center gap-2 font-bold">
                 <HandHeart className="h-4 w-4" /> Apadrinar a {pet.name}
@@ -238,11 +256,7 @@ export default function Mascota() {
 
           {needsChecks && (
             <div className="space-y-2">
-              {[
-                { k: "condicion" as const, t: `Leí la historia de ${pet.name}${pet.specialCondition ? ` y su condición: “${pet.specialCondition}”` : ""} y asumo sus cuidados.` },
-                { k: "hogar" as const, t: "Todas las personas de mi hogar están de acuerdo, tengo permiso del propietario si arriendo y las medidas de seguridad que necesita (mallas, cerramiento)." },
-                { k: "seguimiento" as const, t: "Acepto la esterilización y el seguimiento de adaptación (días 3, 15, 30 y 90) con la fundación." },
-              ].map(({ k, t }) => (
+              {compromisosDeMascota(pet).map(({ k, t }) => (
                 <label key={k} className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-3 text-sm">
                   <input type="checkbox" checked={checks[k]} onChange={(e) => setChecks((c) => ({ ...c, [k]: e.target.checked }))} className="mt-0.5 h-5 w-5 accent-marca-600" />
                   <span>{t}</span>
@@ -254,21 +268,37 @@ export default function Mascota() {
           <label className="block">
             <span className="etiqueta">Tu WhatsApp (solo lo verá la fundación de {pet.name})</span>
             <input className="campo" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="300 123 4567" />
-            {phone && !normalizedPhone && <span className="mt-1 block text-xs text-rose-700">Debe ser un celular colombiano de 10 dígitos que empiece por 3.</span>}
-            {normalizedPhone && <span className="mt-1 block text-xs text-slate-500">Se guardará como {formatMobile(normalizedPhone)}</span>}
+            {validacionCelular.error && <span className="mt-1 block text-xs text-rose-700">{validacionCelular.error}</span>}
+            {validacionCelular.ayuda && <span className="mt-1 block text-xs text-slate-500">{validacionCelular.ayuda}</span>}
           </label>
 
           {/* Campo trampa anti-bots: invisible para personas. */}
           <input type="text" name="website" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="hidden" aria-hidden />
 
+          <div className="space-y-1">
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-3 text-sm">
+              <input
+                type="checkbox"
+                checked={adult}
+                onChange={(e) => setAdult(e.target.checked)}
+                aria-describedby="ayuda-menores"
+                className="mt-0.5 h-5 w-5 accent-marca-600"
+              />
+              <span>{TEXTOS_ADOPTANTE.mayorDeEdad.casilla}</span>
+            </label>
+            <p id="ayuda-menores" className="px-1 text-xs text-slate-600">
+              {TEXTOS_ADOPTANTE.mayorDeEdad.ayudaMenores}
+            </p>
+          </div>
+
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-3 text-sm">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 accent-marca-600" />
             <span>
-              Autorizo de forma previa, expresa e informada el tratamiento de mis datos para gestionar esta solicitud y su seguimiento, según la{" "}
+              {TEXTOS_ADOPTANTE.consentimiento.antesDelEnlace}
               <Link to="/privacidad" className="font-semibold underline">
-                política de tratamiento de datos
-              </Link>{" "}
-              (Ley 1581 de 2012).
+                {TEXTOS_ADOPTANTE.consentimiento.enlace}
+              </Link>
+              {TEXTOS_ADOPTANTE.consentimiento.despuesDelEnlace}
             </span>
           </label>
 

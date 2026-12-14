@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { HandHeart, Sparkles } from "lucide-react";
 import { CITY_INFO, otherCity } from "@/config/brand";
 import { useApp } from "@/app/AppContext";
+import AvisoPerfilGuardado from "@/components/AvisoPerfilGuardado";
 import CitySelector from "@/components/CitySelector";
 import PetCard from "@/components/PetCard";
 import { matchPetWithProfile, type MatchResult } from "@/lib/matching-engine";
@@ -77,6 +78,8 @@ export default function Catalogo() {
         </div>
         <CitySelector value={city} onChange={setCity} label="Ciudad" compact />
       </div>
+
+      <AvisoPerfilGuardado />
 
       {!profile && (
         <Link to="/test" className="flex items-center justify-between gap-3 rounded-2xl bg-marca-600 p-4 text-white">

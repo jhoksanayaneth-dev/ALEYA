@@ -5,7 +5,7 @@ import { buildWhatsAppLink, foundationResponseLines } from "@/lib/whatsapp";
 function app(over: Partial<ApplicationRecord> = {}): ApplicationRecord {
   return {
     id: "aaaaaaaa-0000-4000-8000-000000000001",
-    createdAt: "2026-12-12T15:00:00.000Z",
+    createdAt: "2026-12-01T15:00:00.000Z",
     type: "ADOPCION",
     status: "FILTRO_VERDE",
     petId: "00000000-0000-4000-8000-000000000101",
@@ -23,6 +23,7 @@ function app(over: Partial<ApplicationRecord> = {}): ApplicationRecord {
     answers: {},
     shieldFlag: false,
     shieldSeverity: null,
+    spamSuspect: false,
     notes: null,
     source: "DEMO",
     ...over,
@@ -31,8 +32,8 @@ function app(over: Partial<ApplicationRecord> = {}): ApplicationRecord {
 
 const text = (lines: string[]) => lines.join("\n");
 
-describe("foundationResponseLines · mensajes según triaje recalculado", () => {
-  it("estado guardado VERDE pero triaje recalculado ROJO → invita a apadrinar, nunca a acordar la entrega", () => {
+describe("foundationResponseLines · decide con el triaje recalculado (QA-03)", () => {
+  it("BUG CORREGIDO: estado guardado VERDE pero triaje recalculado ROJO → invita a apadrinar, nunca a acordar la entrega", () => {
     const lines = foundationResponseLines(app({ status: "FILTRO_VERDE" }), "FILTRO_ROJO", 25, null);
     expect(text(lines)).toContain("¿Te gustaría apadrinar");
     expect(text(lines)).not.toContain("acordar la entrega");
