@@ -4,8 +4,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 
 ## [Sin publicar]
 
+### ADD
+- Agrega el componente táctil de firma electrónica adaptado al tema noche y el armazón de navegación para fundaciones.
+
 ### CHANGE
 - Desacopla el motor de recálculo del semáforo y las guardas de membresía en módulos compartidos con pruebas unitarias.
+- Centraliza el sellado criptográfico de actas y la gestión de borradores locales de publicación.
 
 ## [0.3.1] - 2026-12-13
 
