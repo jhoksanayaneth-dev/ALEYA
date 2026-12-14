@@ -6,6 +6,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 
 ### CHANGE
 - Resuelve la organización de quien publica a partir de su membresía, con respaldo si la lista llega vacía.
+- Corrige la pantalla Publicar para que el editor de una fundación quede asociado a su organización sin elegirla a mano.
 
 ## [0.5.0] - 2026-12-14
 
