@@ -4,6 +4,11 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 
 ## [Sin publicar]
 
+## [0.3.1] - 2026-12-13
+
+### CHANGE
+- Se ajusta versión a Node 22.14.0 para Amplify (EBADENGINE).
+  
 ## [0.3.0] - 2026-12-13
 
 ### ADD
