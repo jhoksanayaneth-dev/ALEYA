@@ -67,7 +67,7 @@ function inEllipse(x, y, cx, cy, rx, ry, rot = 0) {
   return (px * px) / (rx * rx) + (py * py) / (ry * ry) <= 1;
 }
 function inPaw(x, y, scale) {
-  // Escala alrededor del centro para respetar el margen interior del formato "maskable".
+  // Escala alrededor del centro para respetar la zona segura "maskable".
   const u = 0.5 + (x - 0.5) / scale;
   const v = 0.5 + (y - 0.5) / scale;
   return (
