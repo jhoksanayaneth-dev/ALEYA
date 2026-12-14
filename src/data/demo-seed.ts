@@ -1,5 +1,10 @@
 /**
- * Datos semilla de organizaciones, rescatados y solicitudes para pruebas locales en Modo Demo.
+ * DATOS SEMILLA DEL MODO DEMO (ficticios).
+ * Solo Riohacha y Armenia. Las organizaciones son EJEMPLOS: no representan
+ * fundaciones reales, y no tienen WhatsApp real (los botones abren el
+ * selector de contactos de WhatsApp en lugar de escribirle a un desconocido).
+ *
+ * Zona segura para la Psicóloga: puedes cambiar nombres, historias y vectores.
  */
 import { petIllustration } from "@/lib/pet-illustration";
 import type { ApplicationRecord, OrganizationOption, Pet } from "@/lib/types";
@@ -191,6 +196,7 @@ export const DEMO_APPLICATIONS: ApplicationRecord[] = (() => {
     petSpecialCondition: pet.specialCondition,
     shieldFlag: false,
     shieldSeverity: null,
+    spamSuspect: false,
     notes: null,
     source: "DEMO" as const,
   });
@@ -239,7 +245,8 @@ export const DEMO_APPLICATIONS: ApplicationRecord[] = (() => {
       ...base(mango),
       id: "00000000-0000-4000-8000-000000000303",
       createdAt: new Date(Date.UTC(2026, 9, 18, 19, 10)).toISOString(),
-      type: "ADOPCION",
+      // S2 · DOM-02: rechaza la esterilización (q7_d, bandera de bienestar) → solo puede apadrinar.
+      type: "APADRINAMIENTO",
       status: "FILTRO_ROJO",
       applicantName: "Persona de ejemplo 3",
       applicantWhatsapp: "3000000001",

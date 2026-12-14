@@ -1,9 +1,10 @@
 /**
- * Estado global mínimo de la aplicación: ciudad activa, perfil del
- * adoptante, sesión de la organización y estado de conectividad.
+ * Estado global mínimo de la app: ciudad activa (binaria), perfil del
+ * adoptante, sesión de la fundación y estado de la red.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { type City, isCity } from "@/config/brand";
+import { isProfileExpired, profileForStorage } from "@/lib/retencion-dispositivo";
 import { readJSON, removeKey, STORAGE_KEYS, writeJSON } from "@/lib/safe-storage";
 import { getMembership, isDemoMode, onAuthChange } from "@/lib/supabase-service";
 import type { AdopterProfile, Membership } from "@/lib/types";
@@ -25,6 +26,11 @@ const Ctx = createContext<AppState | null>(null);
 function loadProfile(): AdopterProfile | null {
   const p = readJSON<AdopterProfile | null>(STORAGE_KEYS.adopterProfile, null);
   if (!p || !isCity(p.city) || !p.vector || !p.housing) return null;
+  // SEG-08: el perfil vence a los 30 días del test (celulares prestados o compartidos).
+  if (isProfileExpired(p)) {
+    removeKey(STORAGE_KEYS.adopterProfile);
+    return null;
+  }
   return p;
 }
 
@@ -45,7 +51,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setProfile = useCallback((p: AdopterProfile | null) => {
     setProfileState(p);
-    if (p) writeJSON(STORAGE_KEYS.adopterProfile, p);
+    // SEG-08: el WhatsApp se usa en memoria para postular, pero nunca queda guardado en el celular.
+    if (p) writeJSON(STORAGE_KEYS.adopterProfile, profileForStorage(p));
     else removeKey(STORAGE_KEYS.adopterProfile);
   }, []);
 
@@ -61,6 +68,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Carga inicial de la sesión (asíncrona: no bloquea el primer render).
     let cancelled = false;
     getMembership()
       .then((m) => !cancelled && setMembership(m))

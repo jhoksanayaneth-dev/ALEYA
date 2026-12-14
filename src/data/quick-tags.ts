@@ -1,5 +1,10 @@
 /**
- * Etiquetas rápidas observables y arquetipos iniciales para perfilar rescatados en campo.
+ * PÍLDORAS DE UN TOQUE (Tap-UI) y ARQUETIPOS del creador de expedientes.
+ * Zona segura para la Psicóloga: agrega o cambia etiquetas basadas en lo que
+ * descubras en las entrevistas de campo en Riohacha y Armenia.
+ *
+ * `sets` fija el valor de una dimensión del animal cuando se activa la píldora.
+ * `category: "salud"` hace que la etiqueta aparezca como condición especial.
  */
 import type { Dimension, Vector5D } from "@/lib/types";
 

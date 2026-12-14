@@ -2,18 +2,22 @@ import { Link } from "react-router";
 import { CircleCheck, CloudUpload, MapPin, ShieldCheck, TriangleAlert } from "lucide-react";
 import { CITY_INFO } from "@/config/brand";
 import type { MatchResult } from "@/lib/matching-engine";
+import { pistaParaAdoptante } from "@/lib/razones-adoptante";
 import { ageLabel, STATUS_CHIP } from "@/lib/pet-labels";
 import type { Pet } from "@/lib/types";
 
+/** Insignia de compatibilidad para el ADOPTANTE: nunca roja ni rosa en ningún nivel (S4 · D-021). */
 export function MatchBadge({ match }: { match: MatchResult }) {
   const cls =
-    match.status === "FILTRO_VERDE" ? "bg-marca-600 text-white" : match.status === "FILTRO_AMARILLO" ? "bg-amber-400 text-slate-950" : "bg-rose-600 text-white";
+    match.status === "FILTRO_VERDE" ? "bg-marca-600 text-white" : match.status === "FILTRO_AMARILLO" ? "bg-amber-400 text-slate-950" : "bg-white text-slate-800 ring-1 ring-slate-300";
   return <span className={`rounded-full px-2.5 py-1 text-xs font-extrabold shadow ${cls}`}>{match.score}% compatible</span>;
 }
 
 export default function PetCard({ pet, match }: { pet: Pet; match: MatchResult | null }) {
-  const hint = match ? (match.knockouts[0] ?? match.alerts[0] ?? match.strengths[0] ?? null) : null;
-  const hintIsAlert = match ? match.knockouts.length > 0 || match.alerts.length > 0 : false;
+  // S4 · D-021: la pista no muestra bloqueos ni alertas de banderas (textos para la fundación).
+  const pista = match ? pistaParaAdoptante(match) : null;
+  const hint = pista?.texto ?? null;
+  const hintIsAlert = pista?.tipo === "aviso";
   return (
     <article className="tarjeta overflow-hidden">
       <Link to={`/mascota/${pet.id}`} className="block">
