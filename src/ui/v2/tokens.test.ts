@@ -77,7 +77,7 @@ describe("sin colores fuera de los tokens en la V2", () => {
   it("el rojo (semáforo y error) solo vive en piezas del equipo o en el error de campo (S5: también el error del código del ingreso del equipo)", () => {
     // S7 · D4: la zona del equipo (tema noche) usa el rojo del semáforo (DetalleSolicitud), la gravedad del Escudo y el
     // error de una ACCIÓN (sellar, consultar, guardar). Nunca se le muestra a una familia adoptante (D-071).
-    const equipo = ["ActaV2", "DetalleSolicitud", "EscudoV2", "FundacionV2", "PublicarV2"].map((n) => `src/app/v2/equipo/${n}.tsx`);
+    const equipo = ["ActaV2", "DetalleSolicitud", "EscudoV2", "FundacionV2", "PublicarV2", "RevisarFoto"].map((n) => `src/app/v2/equipo/${n}.tsx`);
     const permitidos = new Set(["src/ui/v2/Chip.tsx", "src/ui/v2/Field.tsx", "src/app/v2/ingreso/CodigoOtp.tsx", "src/ui/v2/estilos/v2.css", "src/dev/galeria-v2/Galeria.tsx", ...equipo]);
     const conRojo = CODIGO_V2.filter((a) => /semaforo-rojo|\b(?:bg|text|border|ring|stroke|fill)-error\b|--color-error\)/.test(a.texto)).map((a) => a.ruta);
     expect(conRojo.filter((r) => !permitidos.has(r))).toEqual([]);

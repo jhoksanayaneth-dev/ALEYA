@@ -38,6 +38,7 @@ import { cn } from "@/ui/v2/cn";
 import { useContextoEquipo } from "./contexto";
 import { ciudadTexto } from "./equipo-logica";
 import RevisarFoto from "./RevisarFoto";
+import { esPortadaBloqueada } from "./revisar-foto-cliente";
 
 const ESTADOS: Array<{ id: PetStatus; etiqueta: string }> = [
   { id: "DISPONIBLE_ADOPCION", etiqueta: "Listo para adopción" },
@@ -172,6 +173,8 @@ export default function PublicarV2() {
   const [errores, setErrores] = useState<string[]>([]);
   const [guardando, setGuardando] = useState(false);
   const [guardado, setGuardado] = useState<string | null>(null);
+  /** Vista previa de la foto que la revisión con IA marcó como inapropiada (esa foto no puede quedar de portada). */
+  const [fotoMarcada, setFotoMarcada] = useState<string | null>(null);
   const entradaFoto = useRef<HTMLInputElement | null>(null);
 
   const fijaOrg = membership.role === "ORG_EDITOR" ? membership.orgId : null;
@@ -206,16 +209,19 @@ export default function PublicarV2() {
     setProgreso(null);
   };
 
-  const quitarFoto = (i: number) =>
-    setFotos((prev) => {
-      const objetivo = prev[i];
-      if (objetivo) URL.revokeObjectURL(objetivo.preview);
-      return prev.filter((_, idx) => idx !== i);
-    });
+  const quitarFoto = (i: number) => {
+    const objetivo = fotos[i];
+    if (objetivo) {
+      URL.revokeObjectURL(objetivo.preview);
+      if (objetivo.preview === fotoMarcada) setFotoMarcada(null);
+    }
+    setFotos((prev) => prev.filter((_, idx) => idx !== i));
+  };
 
   const historiaAuto = useMemo(() => historiaAutomatica(d, etiquetaCiudad(org)), [d, org]);
   const historia = d.customStory || historiaAuto;
-  const puede = puedeGuardarAnimal(d, org, guardando, progreso);
+  const portadaBloqueada = esPortadaBloqueada(fotos[0]?.preview, fotoMarcada);
+  const puede = puedeGuardarAnimal(d, org, guardando, progreso) && !portadaBloqueada;
 
   const guardar = async () => {
     if (!org) return;
@@ -226,6 +232,7 @@ export default function PublicarV2() {
       setGuardado(borrador.name);
       fotos.forEach((p) => URL.revokeObjectURL(p.preview));
       setFotos([]);
+      setFotoMarcada(null);
       removeKey(CLAVE_BORRADOR);
       setD({ ...BORRADOR_VACIO, orgId: d.orgId });
       sincronizar(true);
@@ -311,7 +318,11 @@ export default function PublicarV2() {
               )}
             </div>
             <input ref={entradaFoto} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => void alElegirFotos(e.target.files).finally(() => (e.target.value = ""))} />
-            <RevisarFoto foto={fotos[0] ? { nombre: `portada-${fotos[0].compressedKB}kb`, kb: fotos[0].compressedKB } : null} />
+            <RevisarFoto
+              key={fotos[0]?.preview ?? "sin-portada"}
+              foto={fotos[0] ? { blob: fotos[0].blob, nombre: `portada-${fotos[0].compressedKB}kb`, kb: fotos[0].compressedKB } : null}
+              alResultado={(r) => setFotoMarcada(r?.inapropiada ? (fotos[0]?.preview ?? null) : null)}
+            />
             {errores.map((er) => (
               <p key={er} role="alert" className="m-0 flex items-start gap-2 text-[15px] font-semibold text-semaforo-rojo">
                 <Icono nombre={WarningCircle} tamano={18} /> {er}
@@ -438,6 +449,7 @@ export default function PublicarV2() {
             <Button tamano="grande" anchoCompleto disabled={!puede} cargando={guardando} textoCargando="Guardando…" icono={<Icono nombre={CloudArrowUp} tamano={20} />} onClick={() => void guardar()}>
               {etiquetaGuardar}
             </Button>
+            {portadaBloqueada && <p className="m-0 text-center text-[13px] text-semaforo-amarillo">La foto de portada no se puede usar. Quítala o elige otra para publicar.</p>}
             {!org && <p className="m-0 text-center text-[13px] text-noche-texto-3">Elige primero la organización.</p>}
             {org && d.name.trim().length < 2 && <p className="m-0 text-center text-[13px] text-noche-texto-3">Escribe el nombre del animal.</p>}
           </div>
