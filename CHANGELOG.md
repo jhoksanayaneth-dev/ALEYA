@@ -8,6 +8,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 - Incorpora el sistema visual Aleya 2.0 con tipografías locales, anillo de afinidad, mascota ilustrada y botón de lectura en voz alta.
 - Agrega la nueva página de inicio adaptable con historias de adopción en WebP sin EXIF, aviso antiestafas e ingreso por código.
 - Implementa la experiencia interactiva del cuestionario con opción de escucha por voz, progreso visual y pantalla empática de pausa.
+- Construye el catálogo V2 ordenado por porcentaje de afinidad con explicación de resultados y ficha detallada.
+- Integra la postulación guiada en tres pasos con pantalla de confirmación y pruebas automatizadas con Playwright.
 
 ## [0.2.0] - 2026-12-13
 
