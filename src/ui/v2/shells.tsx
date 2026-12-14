@@ -93,7 +93,8 @@ export interface TeamShellProps {
   /** Menú inferior del celular (5 ítems, "Publicar" al centro con destacado). */
   enlacesMovil?: readonly EnlaceNav[];
   usuario: UsuarioShell;
-  onSalir: () => void;
+  /** Sin esta función no hay botón "Salir" (escritorio y celular). */
+  onSalir?: () => void;
   /** Acción principal de la barra superior (p. ej. "Publicar animal"). */
   accion?: ReactNode;
   /** Texto a la izquierda de la barra superior (fecha). */
@@ -177,19 +178,41 @@ export function TeamShell({ organizacion, enlaces, enlacesMovil, usuario, onSali
             <b className="truncate text-sm font-semibold">{usuario.correo}</b>
             <span className="text-xs text-noche-texto-3">{usuario.rol}</span>
           </span>
-          <button type="button" onClick={onSalir} aria-label="Salir" className="flex size-10 cursor-pointer items-center justify-center rounded-xl border-0 bg-transparent text-noche-texto-2 hover:bg-noche-2">
-            <Icono nombre={SignOut} tamano={18} />
-          </button>
+          {onSalir && (
+            <button type="button" onClick={onSalir} aria-label="Salir" data-accion="salir" className="flex size-11 cursor-pointer items-center justify-center rounded-xl border-0 bg-transparent text-noche-texto-2 hover:bg-noche-2">
+              <Icono nombre={SignOut} tamano={18} />
+            </button>
+          )}
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Celular: encabezado con el logo y el estado de conexión */}
-        <header className="flex min-h-[60px] items-center gap-2 border-b border-noche-linea px-5 lg:hidden">
-          <Link to="/" className="flex flex-1 items-center gap-2 text-noche-texto no-underline">
-            <Logo tamano={28} />
-            <b className="font-display text-lg font-bold">aleya</b>
-          </Link>
-          <EstadoConexion enLinea={enLinea} pendientes={pendientes} />
+        {/* Celular: logo y "Salir" (S7 · D4: el menú del equipo también sale en celular); debajo, la organización y la conexión */}
+        <header className="border-b border-noche-linea px-5 lg:hidden">
+          <div className="flex min-h-[60px] items-center gap-2">
+            <Link to="/" className="flex flex-1 items-center gap-2 text-noche-texto no-underline">
+              <Logo tamano={28} />
+              <b className="font-display text-lg font-bold">aleya</b>
+              <span className="rounded-lg bg-noche-capa px-2 py-[3px] text-xs font-semibold text-noche-texto-2">Equipo</span>
+            </Link>
+            {onSalir && (
+              <button
+                type="button"
+                onClick={onSalir}
+                data-accion="salir"
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border-0 bg-noche-2 px-3 font-texto text-[15px] font-semibold text-noche-texto"
+              >
+                <Icono nombre={SignOut} tamano={18} />
+                Salir
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-3">
+            <span className="flex min-w-0 items-center gap-2 text-sm">
+              <b className="max-w-[190px] truncate font-semibold">{organizacion.nombre}</b>
+              <Sello verificada={organizacion.verificada} />
+            </span>
+            <EstadoConexion enLinea={enLinea} pendientes={pendientes} />
+          </div>
         </header>
         {/* Escritorio: barra superior con el estado de conexión y la acción principal */}
         <div className="hidden items-center gap-4 px-10 pt-7 lg:flex">

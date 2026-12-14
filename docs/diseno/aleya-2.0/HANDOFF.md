@@ -227,7 +227,7 @@ En las fases de interfaz **no se crean tablas, RPC ni lógica falsa**. Si una pa
 - Con los roles de hoy: el editor de una organización verificada ve la zona completa. El de una organización pendiente ve el aviso de verificación y **no** ve el Escudo. Curaduría y Admin siguen en su ruta actual.
 - Cada rol se prueba visitando las rutas de las otras zonas: debe ver acceso denegado **sin** que la API devuelva datos protegidos.
 
-## 12. No negociable (además de CLAUDE.md)
+## 12. Reglas técnicas innegociables
 - El catálogo **solo** se muestra con el test completo.
 - Web primero: cada pantalla se verifica a **1366 × 768** contra su tablero de escritorio y a **390 × 844 y 375 × 812** contra el de celular.
 - Botones sin forma de píldora y área táctil mínima de 44 px.
