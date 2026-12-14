@@ -13,6 +13,8 @@ interface ImportMetaEnv {
   readonly VITE_UI_V2?: string;
   /** S4 · D1: "1" = vista previa de la V2 (piezas sin backend, marcadas como demostración). */
   readonly VITE_UI_V2_PREVIEW?: string;
+  /** AWS-IA: URL completa del POST de la API de revisión de fotos (salida ApiUrl de infra/). Sin ella no aparece "Revisar foto" (solo V2). */
+  readonly VITE_IA_FOTO_URL?: string;
 }
 
 /** Constantes de compilación del plugin "aleya-ui-v2" (vite.config.ts). Úsalas solo desde src/lib/entorno.ts. */

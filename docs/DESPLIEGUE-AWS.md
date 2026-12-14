@@ -2,12 +2,12 @@
 
 **Para:** Adriana (consola de AWS) y el Ingeniero (revisión). **Entorno:** un solo proyecto de Supabase (`aleya-demo`, datos ficticios) y **AWS Amplify Hosting** (no el "nuevo AWS Amplify": ahí no se aplican `customHttp.yml` ni la reescritura). No hay producción ni datos reales.
 **Rama:** `deploy/amplify` (se fusiona a `main`; el push y la consola de AWS los hace Adriana, ver `docs/DEMO-CHECKLIST.md`, partes 1 y 2).
-**Región:** la de la consola de Amplify es la que Adriana elija; la función de IA (sesión AWS-IA, **[PENDIENTE AWS-IA]**) usa `us-east-2`, y la CSP ya la permite.
+**Región:** la de la consola de Amplify es la que Adriana elija; la función de IA (sesión AWS-IA, carpeta `infra/`) se despliega en `us-east-2` y la CSP ya la permite.
 
 ## 1 · Qué lee Amplify del repositorio
 | Archivo | Para qué |
 |---|---|
-| `amplify.yml` | Build: Node de `.node-version` (22.12.0), `npm ci --engine-strict`, **`npm run build`** (el build estricto, el mismo de `docs/DEMO-CHECKLIST.md`, paso 9), artefactos en `dist/`, caché de npm en `.npm/` (`--cache .npm`: Amplify solo guarda rutas dentro del repositorio, por eso no se usa `~/.npm`). |
+| `amplify.yml` | Build: Node de `.node-version` (22.14.0), `npm ci --engine-strict`, **`npm run build`** (el build estricto, el mismo de `docs/DEMO-CHECKLIST.md`, paso 9), artefactos en `dist/`, caché de npm en `.npm/` (`--cache .npm`: Amplify solo guarda rutas dentro del repositorio, por eso no se usa `~/.npm`). |
 | `customHttp.yml` | Cabeceras de seguridad y CSP en todas las rutas, y la política de caché por tipo de archivo. **No edites "Custom headers" en la consola**: manda este archivo. |
 | `infra/amplify/reescrituras-spa.json` | La regla de reescritura de la SPA (sección 3). **Se pega a mano en la consola.** |
 
@@ -25,12 +25,12 @@ El código sigue con la interfaz nueva (V2) **apagada por omisión**. La demo la
 | `VITE_UI_V2_PREVIEW` | No | No la crees. Muestra, marcadas "Demostración", piezas que aún no tienen backend. Solo vale con `VITE_UI_V2` en `1`. |
 | `VITE_ESCUDO_COMPARTIDO` | No | No la crees (Escudo: solo reportes propios, riesgo aceptado; en revisión legal). |
 | `VITE_MODO_DEMO` | No | No la crees: con las dos variables de Supabase, el build **falla** si existe. |
-| URL de la función de IA (API Gateway) | **[PENDIENTE AWS-IA]** | La define la sesión AWS-IA (nombre de variable y valor). La CSP ya permite `https://*.execute-api.us-east-2.amazonaws.com`. |
+| `VITE_IA_FOTO_URL` | No (solo con `VITE_UI_V2` en `1`) | La salida **`ApiUrl`** del stack `aleya-ia` (sección 7): la URL completa del POST, `https://….execute-api.us-east-2.amazonaws.com/revisar-foto`. Sin ella, el botón "Revisar foto" de Publicar no aparece. Solo se acepta `https`. La CSP ya permite ese dominio. |
 
 Reglas útiles:
 - Las variables `VITE_*` se **incrustan al compilar**: cambiar una exige **volver a desplegar** (Redeploy this version).
 - Si falta alguna de las dos de Supabase, el build falla **a propósito** (SEG-04): es mejor que publicar la app en Modo Demo con acceso de curaduría.
-- Con `VITE_UI_V2` en `1` el JS de arranque pesa ≈ 158 KB gzip (en la V1, ≈ 104 KB); con la bandera apagada la V2 ni siquiera entra al paquete.
+- Con `VITE_UI_V2` en `1` el JS de arranque pesa ≈ 158 KB gzip (en la V1, ≈ 104 KB); con la bandera apagada la V2 ni siquiera entra al paquete. Ver D-061 en `docs/auditoria/DECISIONES.md`.
 - **Para volver a la V1:** borra `VITE_UI_V2` (o ponla en `0`) y redespliega. No hace falta tocar el código.
 
 ## 3 · Regla de reescritura para la SPA
@@ -55,7 +55,7 @@ Sin ella, recargar `/catalogo`, `/seguimiento` o cualquier ruta interna da **404
 La regla manda a `/index.html` (con HTTP **200**) toda ruta sin punto y toda ruta cuya extensión no sea de un archivo estático real. Los archivos reales (`/sw.js`, `/manifest.json`, `/icons/*`, `/assets/*`, `/historias/*`, `robots.txt`) **no** se reescriben. Una prueba automática (`tests/despliegue/amplify.test.ts`) la verifica contra las rutas de `App.tsx` y contra `public/`.
 
 ## 4 · Primer despliegue
-Sigue `docs/DEMO-CHECKLIST.md`, partes 1 y 2 (presupuesto, Supabase `aleya-demo`, GitHub, Amplify, variables, reescritura). En el registro de **preBuild** debe salir `v22.12.0`. Si `nvm` falla: *Build image settings* → *Live package updates* → **Node.js version = 22.12.0**.
+Sigue `docs/DEMO-CHECKLIST.md`, partes 1 y 2 (presupuesto, Supabase `aleya-demo`, GitHub, Amplify, variables, reescritura). En el registro de **preBuild** debe salir `v22.14.0`. Si `nvm` falla: *Build image settings* → *Live package updates* → **Node.js version = 22.14.0**.
 Nota de tiempo: `sharp` (solo para convertir fotos) es una devDependency; `npm ci` la descarga junto con las demás y el build **no** la usa.
 
 ## 5 · Verificación después de desplegar
@@ -103,3 +103,24 @@ node tests/smoke/scripts/rutas-vista-previa.mjs URL
 | Sin cabeceras ni CSP | Es el "nuevo AWS Amplify", o la rama desplegada no tiene `customHttp.yml`. |
 | El celular sigue en una versión vieja | `/sw.js` no responde `no-cache`; revisa `customHttp.yml`. |
 | Las fotos no cargan | La CSP no se aplicó (`img-src 'self'`) o la carpeta `public/historias/` no llegó a `dist/`. |
+| La app muestra el botón "Revisar foto" pero siempre dice "No pudimos revisar la foto" | `VITE_IA_FOTO_URL` mal copiada (falta `/revisar-foto`), `AllowedOrigin` distinto a la URL de Amplify (error de CORS) o la API no está desplegada. Ver la sección 7. |
+
+## 7 · Revisión de fotos con IA (AWS-IA · opcional, solo con `VITE_UI_V2=1`)
+Una Lambda (`revisar-foto`) detrás de una HTTP API de AWS, en **us-east-2**, con Amazon Rekognition (y Bedrock solo si se activa). Se despliega con **AWS SAM desde AWS CloudShell**: no hay claves de acceso en ningún computador. La foto nunca se guarda. Todo el detalle (qué crea, permisos, `curl` de prueba, Bedrock, costo) está en [`infra/README.md`](../infra/README.md).
+
+**Paso en CloudShell** (consola de AWS, región **us-east-2**; el repositorio ya clonado en `~/ALEYA`):
+```bash
+cd ~/ALEYA && git pull
+cd infra
+sam build
+sam deploy --guided
+```
+En el asistente: stack `aleya-ia`, región `us-east-2`, `AllowedOrigin` = la URL de Amplify **sin barra final** (`https://main.dt4an6g4em682.amplifyapp.com`), `UsarBedrock` = `false`, y `Y` / `Y` / `y` / `Y` para confirmar cambios, permitir roles IAM, aceptar que la API no tenga autorización y guardar `samconfig.toml`. Las respuestas completas están en `infra/README.md`.
+
+**Después de desplegar:**
+1. Copia la salida **`ApiUrl`** (termina en `/revisar-foto`).
+2. Amplify → **Environment variables** → crea **`VITE_IA_FOTO_URL`** con ese valor (la URL completa del POST).
+3. **Redeploy this version** (las variables `VITE_*` se incrustan al compilar).
+4. Comprueba en `/publicar` (con `VITE_UI_V2=1`): agrega una foto de un perro o un gato y toca **Revisar foto**; debe decir "Se ve un perro (…) %". Si prefieres comprobar la API sola, usa el `curl` de `infra/README.md`.
+
+**Para apagarlo:** borra `VITE_IA_FOTO_URL` y redespliega (el botón desaparece; todo lo demás sigue igual). Para quitar la API: `sam delete --stack-name aleya-ia --region us-east-2`.
