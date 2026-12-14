@@ -381,3 +381,27 @@ describe("S5 · D2 · cambios de componentes para la zona pública", () => {
     expect(h).not.toContain("slate-");
   });
 });
+
+describe("S7 · D4 · cambios de componentes para la zona del equipo", () => {
+  const equipo = (extra: Partial<Parameters<typeof TeamShell>[0]> = {}) =>
+    conRouter(
+      <TeamShell organizacion={{ nombre: "Fundación de ejemplo", verificada: true }} usuario={{ correo: "equipo@ejemplo.org", rol: "Fundación" }} enlaces={PUBLICOS} onSalir={nada} enLinea {...extra}>
+        Hola
+      </TeamShell>,
+    );
+  it("TeamShell: 'Salir' en el menú de escritorio y en el encabezado del celular, ambos de 44 px", () => {
+    const h = equipo();
+    expect((h.match(/data-accion="salir"/g) ?? []).length).toBe(2);
+    expect(h).toContain(">Salir<");
+    expect(h).not.toMatch(/data-accion="salir"[^>]*class="[^"]*\bsize-10\b/);
+  });
+  it("TeamShell: sin 'Salir' cuando no hay cómo salir (onSalir ausente)", () => {
+    const h = equipo({ onSalir: undefined });
+    expect(h).not.toContain('data-accion="salir"');
+  });
+  it("TeamShell: las franjas de aviso (cola, PWA, conexión) van arriba de todo, también en celular", () => {
+    const h = equipo({ avisos: <p data-aviso="x">Sin señal</p> });
+    expect(h.indexOf('data-aviso="x"')).toBeGreaterThan(-1);
+    expect(h.indexOf('data-aviso="x"')).toBeLessThan(h.indexOf('<main id="contenido"'));
+  });
+});
