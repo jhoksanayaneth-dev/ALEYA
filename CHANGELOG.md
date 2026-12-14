@@ -4,6 +4,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 
 ## [Sin publicar]
 
+## [0.4.0] - 2026-12-13
+
 ### ADD
 - Agrega el componente táctil de firma electrónica adaptado al tema noche y el armazón de navegación para fundaciones.
 - Construye la zona operativa de fundaciones en tema noche con tablero semáforo explicativo, firma de acta sin conexión, consulta del Escudo y publicación rápida.
