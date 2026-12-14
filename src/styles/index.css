@@ -1,8 +1,22 @@
 /*
- * Estilos base y tokens visuales con Tailwind CSS v4 (@theme).
- * Prioriza alto contraste sobre fondo claro para facilitar lectura en exteriores.
+ * Estilos globales (Tailwind CSS v4 · configuración "CSS-first").
+ * En Tailwind v4 NO existe tailwind.config.js: los colores y fuentes de marca
+ * se definen aquí en @theme. Zona segura para la Psicóloga: cambia colores
+ * aquí y toda la app se actualiza.
+ *
+ * Tema CLARO por diseño: la UI oscura del prototipo anterior era ilegible
+ * bajo el sol de mediodía de Riohacha (contraste en exteriores).
  */
 @import "tailwindcss";
+
+/*
+ * La V1 no lee docs/ (maquetas del rediseño, con miles de clases) ni la V2, que
+ * compila su propia hoja con sus tokens (src/ui/v2/estilos/v2.css · D-035).
+ */
+@source not "../../docs";
+@source not "../ui/v2";
+@source not "../app/v2";
+@source not "../dev";
 
 @theme {
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

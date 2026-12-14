@@ -1,7 +1,24 @@
 /**
- * Service Worker offline-first (estrategia App Shell).
- * Precarga recursos estáticos estampados durante el build, excluye llamadas
- * a la API de datos personales y limita el caché local de fotografías a 300 entradas.
+ * ============================================================================
+ *  SERVICE WORKER OFFLINE-FIRST · Aleya (Riohacha & Armenia)
+ * ============================================================================
+ *  Modelo "App Shell": la app completa (HTML + JS + CSS + íconos) queda
+ *  guardada en el celular desde la primera visita. Después abre al instante
+ *  aunque no haya señal.
+ *
+ *  BUILD_ID y PRECACHE los estampa vite.config.ts al compilar: así cada
+ *  despliegue cambia este archivo y los celulares reciben la versión nueva.
+ *
+ *  Correcciones frente al SW anterior (auditoría):
+ *  - Ya NO cachea respuestas de la API de Supabase (datos personales en el
+ *    caché del celular = riesgo Habeas Data en equipos compartidos).
+ *  - Ya NO hace skipWaiting automático (evita mezclar JS viejo y nuevo).
+ *  - El caché de imágenes tiene tope (300) para no llenar celulares de 16 GB.
+ *  - A3 · PERF-01: /assets/ e /icons/ se buscan con { ignoreVary: true }. Si el
+ *    hosting responde "Vary: Origin", el precache (sin Origin) no coincidía con
+ *    los import() de módulos (con Origin) y las rutas lazy no abrían sin señal.
+ *    Solo aplica a archivos estáticos (con hash o íconos), nunca a la API.
+ * ============================================================================
  */
 const BUILD_ID = "__ALEYA_BUILD_ID__";
 const PRECACHE = "__ALEYA_PRECACHE_MANIFEST__";
@@ -15,7 +32,9 @@ self.addEventListener("install", (event) => {
     (async () => {
       const cache = await caches.open(SHELL_CACHE);
       const files = Array.isArray(PRECACHE) ? PRECACHE : [];
-      // "/index.html" se guarda como "/" (Cloudflare Pages redirige /index.html -> /).
+      // "/index.html" se guarda como "/": el App Shell se pide siempre por "/" (el
+      // hosting reescribe las rutas profundas a index.html; ver customHttp.yml e
+      // infra/amplify/reescrituras-spa.json).
       const urls = ["/"].concat(files.filter((f) => f !== "/index.html"));
       await cache.addAll(urls.map((u) => new Request(u, { cache: "reload" })));
     })(),
@@ -43,9 +62,9 @@ async function trimImageCache() {
   for (let i = 0; i < excess; i++) await cache.delete(keys[i]);
 }
 
-async function cacheFirst(request, cacheName) {
+async function cacheFirst(request, cacheName, matchOptions) {
   const cache = await caches.open(cacheName);
-  const hit = await cache.match(request);
+  const hit = await cache.match(request, matchOptions);
   if (hit) return hit;
   const response = await fetch(request);
   // Las respuestas "opaque" (sin CORS) ocupan ~7 MB de cuota cada una en Chrome: no se guardan.
@@ -90,7 +109,8 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")) {
-    event.respondWith(cacheFirst(request, SHELL_CACHE));
+    // ignoreVary: archivos inmutables; la cabecera Vary del hosting no debe romper el offline (PERF-01).
+    event.respondWith(cacheFirst(request, SHELL_CACHE, { ignoreVary: true }));
     return;
   }
 
