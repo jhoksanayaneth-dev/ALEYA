@@ -4,6 +4,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 
 ## [Sin publicar]
 
+## [0.2.0] - 2026-12-13
+
 ### ADD
 - Incorpora el generador de razones de afinidad comprensibles para cada persona sin utilizar lenguaje de rechazo.
 - Agrega la guarda que exige completar el cuestionario antes de abrir el catálogo y la política estructurada de datos.
