@@ -18,21 +18,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Lock, MessageCircle, Printer, Scale, ShieldCheck, TriangleAlert } from "lucide-react";
 import { BRAND, CITY_INFO } from "@/config/brand";
 import SignaturePad from "@/components/SignaturePad";
-import { ageLabel } from "@/lib/pet-labels";
 import { buildClauses, LEGAL_FRAMEWORK, newContractNumber, type ContractFields } from "@/data/legal-contrato";
-import { normalizeCedula, normalizeColombianMobile, toWhatsAppNumber } from "@/lib/phone";
-import { canonicalActa, loadActa, newActaRecord, saveActa, type SealedActa } from "@/lib/retencion-dispositivo";
-import { registerContract } from "@/lib/supabase-service";
+import { AUTORIZACIONES_ACTA, camposDelActa, enlaceConfirmacionActa, enlaceRadicadoAdoptante, sellarActa, sha256Hex } from "@/lib/acta-solicitud";
+import { normalizeCedula, normalizeColombianMobile } from "@/lib/phone";
+import { canonicalActa, loadActa, type SealedActa } from "@/lib/retencion-dispositivo";
 import type { ApplicationRecord, Pet } from "@/lib/types";
-import { buildWhatsAppLink } from "@/lib/whatsapp";
-
-async function sha256Hex(text: string): Promise<string> {
-  if (!window.crypto?.subtle) throw new Error("Este navegador no permite calcular el sello (requiere https).");
-  const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 interface Props {
   application: ApplicationRecord;
@@ -95,26 +85,23 @@ export default function LegalAdoptionContract({ application, pet, orgName }: Pro
   const phoneNorm = normalizeColombianMobile(phone);
 
   const liveFields: ContractFields = useMemo(
-    () => ({
-      contractNumber: newNumber,
-      city: application.petCity,
-      orgName,
-      orgRepresentative: representative.trim() || "Representante de la organización",
-      adopterName: adopterName.trim(),
-      adopterDocument: docNorm ?? doc,
-      adopterAddress: address.trim(),
-      adopterPhone: phoneNorm ?? phone,
-      petName: application.petName,
-      petSpecies: application.petSpecies,
-      petSex: pet?.sex ?? "HEMBRA",
-      petAgeLabel: pet ? ageLabel(pet.ageMonths) : "edad registrada por la organización",
-      petIsSterilized: pet?.isSterilized ?? false,
-      petIsVaccinated: pet?.isVaccinated ?? false,
-      petSpecialCondition: application.petSpecialCondition,
-      sterilizationDeadlineDays: sterilizationDays,
-      trialPeriodDays: trialDays,
-      dateLabel,
-    }),
+    () =>
+      camposDelActa({
+        numero: newNumber,
+        aplicacion: application,
+        pet,
+        organizacion: orgName,
+        representante: representative,
+        nombre: adopterName,
+        cedulaNormalizada: docNorm,
+        cedulaCruda: doc,
+        direccion: address,
+        celularNormalizado: phoneNorm,
+        celularCrudo: phone,
+        plazoEsterilizacion: sterilizationDays,
+        diasPrueba: trialDays,
+        fecha: dateLabel,
+      }),
     [newNumber, application, orgName, representative, adopterName, docNorm, doc, address, phoneNorm, phone, pet, sterilizationDays, trialDays, dateLabel],
   );
   const liveClauses = useMemo(() => buildClauses(liveFields), [liveFields]);
@@ -150,38 +137,24 @@ export default function LegalAdoptionContract({ application, pet, orgName }: Pro
     setError(null);
     try {
       if (!liveSignature) throw new Error("Falta la firma del adoptante.");
-      const hash = await sha256Hex(canonicalActa({ fields: liveFields, clauses: liveClauses, signature: liveSignature }));
-      const at = new Date().toLocaleString("es-CO", { timeZone: "America/Bogota", dateStyle: "long", timeStyle: "medium" });
-      setLiveSeal({ hash, at });
-      // Primero en el celular (funciona sin señal); después la huella al servidor.
-      await saveActa(
-        newActaRecord({ applicationId: application.id, contractNumber: newNumber, fields: liveFields, clauses: liveClauses, signature: liveSignature, seal: { hash, at } }),
-      ).catch(() => setError("No se pudo guardar el acta en este celular: guarda el PDF ahora mismo."));
-      const r = await registerContract({
-        applicationId: application.source === "SUPABASE" ? application.id : null,
-        petId: application.petId,
-        contractNumber: newNumber,
-        documentSha256: hash,
-        signerName: liveFields.adopterName,
+      // Primero en el celular (funciona sin señal); después la huella al servidor (src/lib/acta-solicitud.ts).
+      const r = await sellarActa({
+        aplicacion: application,
+        numero: newNumber,
+        campos: liveFields,
+        clausulas: liveClauses,
+        firma: liveSignature,
+        alSellar: setLiveSeal,
+        alFallarGuardado: () => setError("No se pudo guardar el acta en este celular: guarda el PDF ahora mismo."),
       });
-      setServerMsg(r.message);
+      setServerMsg(r.mensaje);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo sellar el acta.");
     }
   };
 
-  const confirmLink = seal
-    ? buildWhatsAppLink(null, [
-        `📜 *Acta de adopción firmada · ${BRAND.name}*`,
-        `Radicado: ${contractNumber}`,
-        `Animal: ${fields.petName} · ${CITY_INFO[fields.city].chip}`,
-        `Adoptante: ${fields.adopterName}`,
-        `Sello SHA-256: ${seal.hash}`,
-        `Fecha: ${seal.at}`,
-        ``,
-        `Confirmo desde mi WhatsApp que firmé esta acta y recibí copia en PDF.`,
-      ])
-    : null;
+  const confirmLink = seal ? enlaceConfirmacionActa(fields, contractNumber, seal) : null;
+  const radicadoLink = seal ? enlaceRadicadoAdoptante(phoneNorm, fields, contractNumber, seal) : null;
 
   if (loadingVault) return <p className="py-10 text-center text-sm text-slate-500">Buscando el acta en este celular…</p>;
 
@@ -263,9 +236,9 @@ export default function LegalAdoptionContract({ application, pet, orgName }: Pro
 
         <fieldset disabled={sealed} className="space-y-2 text-sm">
           {[
-            { v: accept1774, s: setAccept1774, t: "Acepto las obligaciones de bienestar, esterilización, no cesión y retorno (Ley 84 de 1989 y Ley 1774 de 2016)." },
-            { v: accept1581, s: setAccept1581, t: "Autorizo el tratamiento de mis datos para el seguimiento post-adopción (Ley 1581 de 2012)." },
-            { v: accept527, s: setAccept527, t: "Acepto firmar electrónicamente con mi trazo, el sello SHA-256 y mi confirmación por WhatsApp (Ley 527 de 1999)." },
+            { v: accept1774, s: setAccept1774, t: AUTORIZACIONES_ACTA[0].texto },
+            { v: accept1581, s: setAccept1581, t: AUTORIZACIONES_ACTA[1].texto },
+            { v: accept527, s: setAccept527, t: AUTORIZACIONES_ACTA[2].texto },
           ].map(({ v, s, t }) => (
             <label key={t} className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-3">
               <input type="checkbox" checked={v} onChange={(e) => s(e.target.checked)} className="mt-0.5 h-5 w-5 accent-marca-600" />
@@ -295,9 +268,9 @@ export default function LegalAdoptionContract({ application, pet, orgName }: Pro
                 <MessageCircle className="h-4 w-4" /> Confirmar firma por WhatsApp
               </a>
             )}
-            {phoneNorm && seal && (
+            {radicadoLink && (
               <a
-                href={buildWhatsAppLink(toWhatsAppNumber(phoneNorm), [`Hola ${fields.adopterName}, te compartimos el acta ${contractNumber}. Sello: ${seal.hash.slice(0, 16)}…`])}
+                href={radicadoLink}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="boton-secundario sm:col-span-2"

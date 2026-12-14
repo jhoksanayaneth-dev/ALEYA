@@ -19,7 +19,14 @@ describe("zonaV2: qué rutas pinta la V2 en D2 y D3 (D-019: mismas rutas de la V
     ["/catalogo/", "catalogo"],
     ["/mascota/abc", "mascota"],
     ["/mascota/00000000-0000-4000-8000-000000000101/", "mascota"],
+    ["/panel", "panel"],
+    ["/panel/", "panel"],
+    ["/publicar", "publicar"],
+    ["/contrato", "contrato"],
+    ["/escudo", "escudo"],
     ["/ruta-que-no-existe", "no-encontrada"],
+    ["/fundacion", "no-encontrada"],
+    ["/postular/abc", "no-encontrada"],
     ["/__v2", "no-encontrada"],
     ["/mascota", "no-encontrada"],
     ["/mascota/abc/extra", "no-encontrada"],
@@ -27,8 +34,8 @@ describe("zonaV2: qué rutas pinta la V2 en D2 y D3 (D-019: mismas rutas de la V
     expect(zonaV2(ruta)).toBe(zona);
   });
 
-  it.each(["/publicar", "/panel", "/contrato", "/escudo"])("%s sigue en la V1 (D4)", (ruta) => {
-    expect(zonaV2(ruta)).toBe("v1");
+  it("S7 · D4: la zona del equipo ya es V2 y no queda ninguna ruta pintada por la V1 (D-019: sin rutas nuevas)", () => {
+    for (const ruta of ["/publicar", "/panel", "/contrato", "/escudo"]) expect(zonaV2(ruta)).not.toBe("v1");
   });
 
   it("tolera la barra final", () => {
