@@ -7,7 +7,7 @@
 //
 //  Regla (decisión de Adriana, A3):
 //   - FALLA si el JS de arranque supera la línea base medida en A3 (+ tolerancia).
-//   - Si supera el presupuesto de CLAUDE.md (120 KB) solo AVISA: PERF-03 sigue
+//   - Si supera el presupuesto objetivo (120 KB) solo AVISA: PERF-03 sigue
 //     abierto y se corrige en R1. Cuando baje, actualiza lineaBaseKB.
 //
 //  Uso: node scripts/medir-arranque.mjs [carpeta=dist] [--demo]
@@ -51,7 +51,7 @@ export function evaluarPresupuesto({ jsKB }, { presupuestoKB, lineaBaseKB, toler
     avisos.push(`Mejoró: ${jsKB} KB < línea base ${lineaBaseKB} KB. Puedes bajar la línea base en scripts/presupuesto-arranque.json.`);
   }
   if (jsKB > presupuestoKB) {
-    avisos.push(`El JS de arranque (${jsKB} KB) supera el presupuesto de ${presupuestoKB} KB de CLAUDE.md (PERF-03 abierto, fase R1).`);
+    avisos.push(`El JS de arranque (${jsKB} KB) supera el presupuesto objetivo de ${presupuestoKB} KB (PERF-03 abierto, fase R1).`);
   }
   return { ok: errores.length === 0, errores, avisos };
 }

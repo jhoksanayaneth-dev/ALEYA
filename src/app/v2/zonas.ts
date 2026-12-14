@@ -3,12 +3,27 @@
  * Las rutas son las MISMAS de la V1 (no se crea ninguna).
  *  - D2 cubre Inicio, Ingreso, Guía 3-3-3, Privacidad y No encontrada.
  *  - D3 suma Test, Catálogo y Ficha (con Pausa, Postulación y Confirmación dentro de las mismas rutas).
- *  - La zona del equipo (D4: /publicar, /panel, /contrato, /escudo) sigue con la V1.
+ *  - D4 (S7) suma la zona del equipo en tema noche: /panel (Hoy y Solicitudes), /contrato (Acta), /escudo y /publicar.
+ *    Con eso la V2 cubre TODAS las rutas de la V1: RUTAS_V1 queda vacía (se conserva el mecanismo por si una
+ *    ruta futura tarda en pasar a la V2, p. ej. en una rama de trabajo).
  */
-export type ZonaV2 = "inicio" | "ingreso" | "seguimiento" | "privacidad" | "test" | "catalogo" | "mascota" | "no-encontrada" | "v1";
+export type ZonaV2 =
+  | "inicio"
+  | "ingreso"
+  | "seguimiento"
+  | "privacidad"
+  | "test"
+  | "catalogo"
+  | "mascota"
+  | "panel"
+  | "contrato"
+  | "escudo"
+  | "publicar"
+  | "no-encontrada"
+  | "v1";
 
-/** Rutas de la V1 que D2 y D3 todavía no cubren (zona del equipo, D4). */
-const RUTAS_V1 = [/^\/publicar$/, /^\/panel$/, /^\/contrato$/, /^\/escudo$/];
+/** Rutas de la V1 que la V2 todavía no cubre. Vacía desde D4 (S7). */
+const RUTAS_V1: RegExp[] = [];
 
 const PUBLICAS: Record<string, ZonaV2> = {
   "/": "inicio",
@@ -17,6 +32,10 @@ const PUBLICAS: Record<string, ZonaV2> = {
   "/privacidad": "privacidad",
   "/test": "test",
   "/catalogo": "catalogo",
+  "/panel": "panel",
+  "/contrato": "contrato",
+  "/escudo": "escudo",
+  "/publicar": "publicar",
 };
 
 const RUTA_MASCOTA = /^\/mascota\/[^/]+$/;

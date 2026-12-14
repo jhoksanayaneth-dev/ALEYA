@@ -12,6 +12,7 @@
 //  .dist-audit-v2-previa (igual + VITE_UI_V2_PREVIEW=1, :4183).
 //  S6 · D3: spec 11 (flujo de adopción V2) y un cuarto build, .dist-audit-v1-anon (bandera APAGADA + Supabase
 //  falso, :4184), para la verificación extra de paridad del payload (V1 ↔ V2).
+//  S7 · D4: spec 12 (zona del equipo V2: demo, Playwright por rol con el Supabase falso y paridad V1 ↔ V2) sobre los mismos builds.
 //  Requisitos: Chrome instalado y `npm ci` dentro de tests/smoke (Playwright).
 //  La evidencia va a docs/auditoria/evidencias/$EVID_SUBDIR (por defecto "smoke").
 // =============================================================================
@@ -136,9 +137,9 @@ for (const b of V2_BUILDS) {
   urlsV2[b.variable] = `http://localhost:${b.port}`;
 }
 
-const specs = ["specs/01-rutas-a11y.spec.ts", "specs/02-adoptante.spec.ts", "specs/03-curaduria.spec.ts", "specs/04-pwa-offline.spec.ts", "specs/06-offline-real.spec.ts", "specs/09-galeria-v2.spec.ts", "specs/10-publica-v2.spec.ts", "specs/11-adopcion-v2.spec.ts"];
+const specs = ["specs/01-rutas-a11y.spec.ts", "specs/02-adoptante.spec.ts", "specs/03-curaduria.spec.ts", "specs/04-pwa-offline.spec.ts", "specs/06-offline-real.spec.ts", "specs/09-galeria-v2.spec.ts", "specs/10-publica-v2.spec.ts", "specs/11-adopcion-v2.spec.ts", "specs/12-equipo-v2.spec.ts"];
 const extra = process.argv.slice(2);
-const st = run("4/4 · Playwright (01, 02, 03, 04, 06, 09, 10, 11)", isWin ? "npx.cmd" : "npx", ["playwright", "test", ...specs, ...extra], {
+const st = run("4/4 · Playwright (01, 02, 03, 04, 06, 09, 10, 11, 12)", isWin ? "npx.cmd" : "npx", ["playwright", "test", ...specs, ...extra], {
   cwd: SMOKE,
   shell: isWin,
   env: { ...cleanEnv, BASE_URL: `http://localhost:${PORT}`, GALERIA_URL: `http://localhost:${PORT_DEV}`, EVID_SUBDIR: process.env.EVID_SUBDIR ?? "smoke", ...urlsV2 },

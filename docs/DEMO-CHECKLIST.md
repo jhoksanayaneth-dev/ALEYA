@@ -1,6 +1,6 @@
-# Checklist de la demo de Aleya · v3 (13-dic-2026, sesión S3 · actualizado en S4, S5, S6 y PREP-AWS)
+# Checklist de la demo de Aleya · v3 (13-dic-2026, sesión S3 · actualizado en S4, S5, S6, PREP-AWS y S7)
 
-**Para:** Adriana. **Qué es:** los pasos que Claude Code **no puede hacer desde este equipo** (AWS, Supabase remoto, GitHub, push) para dejar la demo pública funcionando con datos ficticios.
+**Para:** el equipo. **Qué es:** lista operativa de configuración externa (AWS, Supabase remoto, GitHub y verificación) para dejar la demo pública funcionando con datos ficticios.
 **Entorno:** un solo proyecto de Supabase, **`aleya-demo`**, y **AWS Amplify Hosting**. No hay producción ni datos reales.
 **Tiempo estimado:** ≈ 2 h la primera vez.
 
@@ -13,7 +13,7 @@
 > - **Paso 9:** la variable `VITE_UI_V2` ya está documentada. Es **opcional**: con `1` la demo muestra la interfaz nueva (Aleya 2.0); sin ella, la V1. La lista de verificación completa para encenderla (con plan de reversa) llega en D5.
 > - **Autorización de las familias: resuelta** (`DECISIONES.md` D-063). Las fotos y las 4 historias de Apolo, Siki, Luna y Trueno ya están en la app: con `VITE_UI_V2=1` el Inicio muestra "Historias de hogar" y el panel del Ingreso lleva la foto de Luna. Con la V1 no se ven.
 > - ⚠️ **Tu `.env.local` todavía trae `VITE_UI_V2`** (lo vimos en este equipo, D-068). Bórrala de ese archivo: con ella, `npm run revisar-todo` y `npm run build:demo` compilan la V2 sin que lo pidas.
-> - **Revisión antes de publicar:** sin secretos ni datos reales en el árbol ni en el historial. Un aviso: los commits llevan tu correo de Gmail como autor (D-069). Si vas a hacer el repositorio **público** y no quieres mostrarlo, decide antes del primer `push` (si es privado, no importa).
+> - **Revisión antes de publicar:** sin secretos ni datos reales en el árbol ni en el historial.
 >
 > **Novedades de S6:** nada nuevo que configurar. El flujo de adopción de Aleya 2.0 (Test, Pausa, Catálogo, Ficha, Postulación y Confirmación) ya existe, pero **sigue apagado** en la demo (la V1 es la predeterminada). Mírala solo en tu computador ("Ver la V2 en tu computador"). Ojo: tu archivo local `.env.local` ya **no** debe llevar `VITE_UI_V2=1` (D-053); la V2 se enciende solo con la variable de la terminal.
 >
@@ -25,7 +25,7 @@
 > - Hazlo **en orden**: presupuesto → Supabase → GitHub → Amplify → verificación.
 > - Las claves y la URL de Supabase **nunca** van en un archivo del repositorio, ni en un chat, ni en un correo. Solo en la consola de Amplify y en tu gestor de contraseñas.
 > - La clave `service_role` / *secret* **no se usa en ningún lado**.
-> - Si un paso falla, **no improvises**. Copia el mensaje exacto y pásaselo a Claude Code en la siguiente sesión.
+> - Si un paso falla, **no improvises**. Registra el mensaje exacto en la bitácora y revísalo con ingeniería.
 
 Marca cada casilla cuando el paso cumpla su **"Listo cuando"**.
 
@@ -95,8 +95,8 @@ En **Authentication → Users → Add user → Create new user**, crea 3 usuario
 **Si falla:**
 - `NO_ES_PROYECTO_DEMO`: **detente**. Estás en un proyecto que no es `aleya-demo`.
 - `FALTAN_CUENTAS: … <correos>`: esos correos no existen en *Authentication → Users*, o el bloque tiene un error de tecleo. Corrige y vuelve a correr `aplicar-demo.sql`: es re-ejecutable y no duplica nada.
-- `TODO_FALLO · …`: copia el mensaje completo para Claude Code y no sigas con la demo. Si solo falla `A5` (y `ESTRUCTURA` dice que falta `private.triage_welfare_options()`), corriste un `aplicar-demo.sql` viejo: usa el de S2.
-- **Alternativa con psql** (la usa Claude Code si en el equipo existe la variable `SUPABASE_DEMO_DB_URL`, con la *Session pooler connection string* de aleya-demo):
+- `TODO_FALLO · …`: registra el mensaje completo para revisión técnica y no sigas con la demo. Si solo falla `A5` (y `ESTRUCTURA` dice que falta `private.triage_welfare_options()`), corriste un `aplicar-demo.sql` viejo: usa el de S2.
+- **Alternativa por terminal con psql** (si en el equipo existe la variable `SUPABASE_DEMO_DB_URL`, con la *Session pooler connection string* de aleya-demo):
   ```
   psql "$SUPABASE_DEMO_DB_URL" -v ON_ERROR_STOP=1 -f supabase/demo/aplicar-demo.sql
   psql "$SUPABASE_DEMO_DB_URL" -v ON_ERROR_STOP=1 -f supabase/demo/verificar-demo.sql
@@ -120,7 +120,7 @@ Guárdalas solo para el paso 9.
 
 ### ☐ 7. Repositorio privado en GitHub y push (10 min)
 1. En GitHub → **New repository** → nombre `aleya` → **Private** → sin README ni .gitignore (el proyecto ya los trae).
-2. En tu PC, en la carpeta `C:\ALEYA\proyecto_aleya`:
+2. En tu equipo, desde la carpeta raíz del proyecto:
    ```
    git remote add origin https://github.com/<tu-usuario>/aleya.git
    git push -u origin main
@@ -163,8 +163,8 @@ Esos errores son **intencionales**. Corrige y vuelve a desplegar.
 En **Custom headers** no edites nada: manda `customHttp.yml`.
 
 ### ☐ 11. Primer despliegue y URL del sitio en Supabase (10 min)
-1. Lanza el build (o espera a que arranque solo). En el registro de **preBuild** debe salir `v22.12.0`.
-   - Si `nvm` falla: *Build image settings* → *Live package updates* → **Node.js version = 22.12.0** (el número exacto, no `latest`).
+1. Lanza el build (o espera a que arranque solo). En el registro de **preBuild** debe salir `v22.14.0`.
+   - Si `nvm` falla: *Build image settings* → *Live package updates* → **Node.js version = 22.14.0** (el número exacto, no `latest`).
 2. Copia la URL final: `https://main.<id>.amplifyapp.com`.
 3. Supabase (aleya-demo) → **Authentication → URL Configuration → Site URL** = esa URL.
 
@@ -180,7 +180,7 @@ Desde tu PC, en la carpeta del proyecto:
 npm run verificar:despliegue -- https://main.<id>.amplifyapp.com
 ```
 **Listo cuando:** termina en `N/N comprobaciones superadas` y la línea **INFO** del proyecto de Supabase dice **aleya-demo**.
-**Si falla:** copia las líneas `FAIL` para Claude Code.
+**Si falla:** registra las líneas `FAIL` en la bitácora para revisión de ingeniería.
 
 ### ☐ 13. Prueba en modo avión (10 min · Chrome en Android)
 1. Abre la URL con señal y espera **10 segundos** en Inicio.
@@ -241,7 +241,7 @@ Prepara dos ventanas:
 
 ---
 
-## Ver la V2 en tu computador (S5 y S6 · sin encenderla en la demo)
+## Ver la V2 en tu computador (S5, S6 y S7 · sin encenderla en la demo)
 
 La bandera **no** se enciende en el código ni en Amplify: solo en la terminal, para esa sesión.
 
@@ -253,7 +253,12 @@ La bandera **no** se enciende en el código ni en Amplify: solo en la terminal, 
    - **S6 · D3, el flujo de adopción:** `/test` (con "Antes de empezar", las 7 situaciones y "Llegaste a casa."; con una bandera de bienestar, la Pausa "Hoy tu mejor forma de ayudar es otra."), `/catalogo` y `/catalogo?modo=apadrinar` (primero pide el test), `/mascota/<id>` (la Ficha; en celular lleva su barra fija) y, desde la Ficha, la postulación de 3 pasos y la confirmación "<nombre> ya sabe de ti.". Todo en Modo Demo: la solicitud queda en el Semáforo de este navegador y no se envía nada real (WhatsApp se abre en el selector de contactos).
    - En el test: con la pantalla de 1024 px o más, las teclas **1–4** eligen una opción y **Enter** continúa (solo ahí). "Escuchar" no aparece si el navegador no tiene voz.
    - **PREP-AWS:** en `/` ahora ves **"Historias de hogar"** (4 historias reales con foto), la tarjeta "Adoptar" y la guía "La regla 3-3-3" con foto; en `/ingresar`, el panel lleva la foto de Luna.
-   - `/publicar`, `/panel`, `/contrato` y `/escudo` siguen siendo la V1 (llegan en D4).
+   - **S7 · D4, la zona del equipo (tema noche):** en Modo Demo entras como curaduría, así que `/panel` ya es la V2:
+     - `/panel` (**Hoy** y **Solicitudes**): "Solicitudes nuevas" y "Animales por subir" con cifras reales, el semáforo con sus filtros (Todas · Verde · Amarillo · Rojo · Gestionados), el detalle de cada solicitud ("Por qué este color", WhatsApp, Archivar, Detalle con las barras 5D y el 3-3-3) y "Abrir acta" (que **no** cambia el estado). En celular el detalle se abre en una hoja.
+     - `/contrato?solicitud=<id>` (el **acta**): firma con el dedo o el mouse, las 3 autorizaciones desmarcadas, "Firmar y sellar el acta" → "Guardar PDF / imprimir", "Confirmar firma por WhatsApp" y "Enviar radicado al adoptante". Funciona sin conexión; si recargas, "Acta reabierta desde este celular" con la huella verificada.
+     - `/escudo`: consulta por celular o cédula y "Registrar un caso comprobado" (3 gravedades). En Modo Demo prueba la cédula `1000000001`. Con `VITE_DATOS_FICTICIOS=1` aparece "Ver ejemplo con reporte".
+     - `/publicar`: expediente en 45 segundos con vista previa en vivo; sin conexión (modo avión de DevTools) el botón dice "Guardar y publicar con señal" y el animal queda en "En espera" hasta que vuelva la señal.
+     - **"Salir"** (arriba a la derecha en celular, abajo del menú en escritorio) vuelve a la portada. El menú muestra solo lo que le corresponde al rol; una organización **pendiente de verificación** ve un aviso y no tiene Escudo (se prueba con el Supabase real de `aleya-demo` y la cuenta de esa organización, no en Modo Demo).
 3. **Opcional, la tarjeta "Persona" de demostración:** `$env:VITE_UI_V2 = "1"; $env:VITE_UI_V2_PREVIEW = "1"; npm run dev`. "Mi proceso" del menú inferior lleva a `/ingresar`. Con PREVIEW, la confirmación de la postulación muestra además, marcados **Demostración**, un código de ejemplo (`ALY-XXXX`), "Copiar", "Ir a Mi proceso" y "Qué pasa ahora" (todavía no hay seguimiento por código en el backend).
 4. **Volver a la V1:** cierra la terminal (o `Remove-Item Env:VITE_UI_V2, Env:VITE_UI_V2_PREVIEW`) y vuelve a correr `npm run dev`.
 5. **Para ver el aviso otra vez como primera visita:** `/privacidad` → "Borrar todo de este celular".
