@@ -7,6 +7,14 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo sigu
 ### ADD
 - Incorpora el generador de razones de afinidad comprensibles para cada persona sin utilizar lenguaje de rechazo.
 - Agrega la guarda que exige completar el cuestionario antes de abrir el catálogo y la política estructurada de datos.
+- Incorpora el panel de semáforo para fundaciones, el acta con firma táctil sin señal y el Escudo seudonimizado.
+- Agrega el paquete automatizado de datos ficticios verificados para pruebas y demostraciones seguras.
+
+### CHANGE
+- Refuerza el esquema SQL con validación completa del triaje, retención de actas y aislamiento de reportes por organización.
+
+### REMOVE
+- Elimina la persistencia local del número de WhatsApp en el navegador después de postular.
 
 ## [0.1.0] - 2026-12-13
 
