@@ -1,6 +1,6 @@
 {
   "_instrucciones": [
-    "Banco estructurado de siete situaciones cotidianas para evaluar compatibilidad en Riohacha y Armenia.",
+    "ZONA SEGURA PARA LA PSICÓLOGA: puedes editar textos (title, scenario, cityContext, text) sin miedo.",
     "Si cambias números (impact, weights, thresholds) ejecuta: npm run validar:test  (te dirá en español si algo quedó mal).",
     "Cada opción solo puede impactar las dimensiones E, S, T, F, C con enteros de 1 a 5.",
     "Los 'flags' deben existir en la sección 'flags'. No borres los 'id' de preguntas u opciones ya publicados: las solicitudes guardadas los referencian.",

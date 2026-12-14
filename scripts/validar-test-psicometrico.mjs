@@ -1,5 +1,7 @@
 /**
- * Valida la estructura, pesos, opciones y banderas de src/data/psychometric-test.json.
+ * VALIDADOR DEL TEST PSICOMÉTRICO (para la Psicóloga).
+ * Revisa src/data/psychometric-test.json y explica en español cualquier error
+ * ANTES de que llegue a producción.
  * Uso: npm run validar:test
  */
 import { readFileSync } from "node:fs";
